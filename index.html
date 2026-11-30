@@ -1857,6 +1857,94 @@ body:has(.tab-app.home-active){height:100%;overflow-y:hidden!important}
   box-sizing:border-box!important;
 }
 </style>
+
+<style>
+/* v12.41 — iPad / tablet: Safari의 100vh 및 숨김 overflow로 하단 버튼이 잘리는 문제 방지.
+   홈 대시보드의 기존 한 화면 배치는 유지하고 상세 탭만 세로 스크롤 허용. */
+@media (hover:none) and (pointer:coarse) and (max-width:1200px) {
+  html,body{
+    height:auto!important;
+    min-height:100%!important;
+    overflow-y:auto!important;
+    -webkit-overflow-scrolling:touch;
+  }
+  .tab-app:not(.home-active){
+    height:auto!important;
+    min-height:100dvh!important;
+    max-height:none!important;
+    overflow:visible!important;
+    padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))!important;
+  }
+  .tab-app:not(.home-active) .view-stage{
+    height:auto!important;
+    min-height:calc(100dvh - 100px)!important;
+    max-height:none!important;
+    overflow:visible!important;
+    padding-bottom:16px!important;
+  }
+  .tab-app:not(.home-active) .view-panel.active{
+    height:auto!important;
+    min-height:calc(100dvh - 116px)!important;
+    overflow:visible!important;
+  }
+  .tab-app:not(.home-active) .monthly-full,
+  .tab-app:not(.home-active) .weekly-full,
+  .tab-app:not(.home-active) .notepad-page,
+  .tab-app:not(.home-active) .sticky-page,
+  .tab-app:not(.home-active) .meeting-page,
+  .tab-app:not(.home-active) .settings-page{
+    height:auto!important;
+    min-height:calc(100dvh - 116px)!important;
+    max-height:none!important;
+    box-sizing:border-box!important;
+  }
+  .tab-app:not(.home-active) .weekly-full .weekbody{
+    flex:1 1 auto!important;
+    min-height:480px!important;
+    max-height:none!important;
+    overflow:visible!important;
+  }
+  .tab-app:not(.home-active) .weekly-full .notes.week-unified-notes{
+    flex:0 0 auto!important;
+    min-height:0!important;
+    overflow:visible!important;
+  }
+  .tab-app:not(.home-active) .notepad-page .notepad-layout{
+    min-height:460px!important;
+  }
+  .tab-app:not(.home-active) .notepad-page #scratchBody{
+    min-height:300px!important;
+  }
+  .tab-app:not(.home-active) .sticky-page{
+    overflow:visible!important;
+  }
+  .tab-app:not(.home-active) .monthly-full .days{
+    min-height:500px!important;
+  }
+  .modal.on{
+    max-height:100dvh!important;
+    overflow-y:auto!important;
+    box-sizing:border-box!important;
+    padding:16px 10px calc(16px + env(safe-area-inset-bottom,0px))!important;
+    align-items:safe center!important;
+  }
+  .modal.on .box{
+    max-height:calc(100dvh - 32px)!important;
+    overflow-y:auto!important;
+    box-sizing:border-box!important;
+    max-width:calc(100vw - 20px)!important;
+  }
+}
+</style>
+<style>
+/* v12.42: 주간계획 날짜 및 주 이동 버튼 가독성 개선 */
+.weekly-full .week-range{font-size:19px!important;font-weight:750!important;letter-spacing:.015em;color:var(--ink)!important;margin-left:10px}
+.weekly-full .weeknav{display:flex;align-items:center;gap:7px}
+.weekly-full .weeknav button{display:inline-flex;align-items:center;justify-content:center;min-width:38px;min-height:38px;padding:0 6px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink);font-size:27px;font-weight:600;line-height:1;cursor:pointer;touch-action:manipulation}
+.weekly-full .weeknav #tw{font-size:27px;font-weight:900}
+.weekly-full .week-head{min-height:52px;height:auto!important;gap:12px}
+@media(max-width:650px){.weekly-full .week-range{font-size:17px!important}.weekly-full .weeknav button{min-width:36px;min-height:36px}}
+</style>
 </head>
 <body>
 <div class="app tab-app home-active">
