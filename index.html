@@ -1995,68 +1995,72 @@ body:has(.tab-app.home-active){height:100%;overflow-y:hidden!important}
 
 <style>
 /* v12.48: 글씨 크기 설정을 모든 주요 탭의 본문에 적용 (기본은 기존 크기 유지) */
-body[data-font-size="small"]{--diary-text-adjust:-2px}
-body[data-font-size="normal"]{--diary-text-adjust:0px}
-body[data-font-size="large"]{--diary-text-adjust:3px}
-body[data-font-size="small"] .home-page,
-body[data-font-size="large"] .home-page,
-body[data-font-size="small"] .weekly-full,
-body[data-font-size="large"] .weekly-full,
-body[data-font-size="small"] .sticky-page,
-body[data-font-size="large"] .sticky-page,
-body[data-font-size="small"] .notepad-page,
-body[data-font-size="large"] .notepad-page,
-body[data-font-size="small"] .settings-page,
-body[data-font-size="large"] .settings-page{
+
+
+
+body[data-font-size] .home-page,
+body[data-font-size] .home-page,
+body[data-font-size] .weekly-full,
+body[data-font-size] .weekly-full,
+body[data-font-size] .sticky-page,
+body[data-font-size] .sticky-page,
+body[data-font-size] .notepad-page,
+body[data-font-size] .notepad-page,
+body[data-font-size] .settings-page,
+body[data-font-size] .settings-page{
   --diary-font-delta:var(--diary-text-adjust);
 }
 /* 기존 !important 고정 크기보다 우선 적용되는 상세 본문 규칙 */
-body[data-font-size="small"] .home-plan-event,
-body[data-font-size="large"] .home-plan-event,
-body[data-font-size="small"] .home-plan-task,
-body[data-font-size="large"] .home-plan-task,
-body[data-font-size="small"] .home-preview-line,
-body[data-font-size="large"] .home-preview-line,
-body[data-font-size="small"] .home-mini-event,
-body[data-font-size="large"] .home-mini-event,
-body[data-font-size="small"] .home-mini-date>span,
-body[data-font-size="large"] .home-mini-date>span,
-body[data-font-size="small"] .home-todo-add input,
-body[data-font-size="large"] .home-todo-add input,
-body[data-font-size="small"] .week-event-text,
-body[data-font-size="large"] .week-event-text,
-body[data-font-size="small"] .task .txt,
-body[data-font-size="large"] .task .txt,
-body[data-font-size="small"] .week-memo-editor,
-body[data-font-size="large"] .week-memo-editor,
-body[data-font-size="small"] .sticky-title,
-body[data-font-size="large"] .sticky-title,
-body[data-font-size="small"] .sticky-body,
-body[data-font-size="large"] .sticky-body,
-body[data-font-size="small"] .scratch-rich-editor,
-body[data-font-size="large"] .scratch-rich-editor{
+body[data-font-size] .home-plan-event,
+body[data-font-size] .home-plan-event,
+body[data-font-size] .home-plan-task,
+body[data-font-size] .home-plan-task,
+body[data-font-size] .home-preview-line,
+body[data-font-size] .home-preview-line,
+body[data-font-size] .home-mini-event,
+body[data-font-size] .home-mini-event,
+body[data-font-size] .home-mini-date>span,
+body[data-font-size] .home-mini-date>span,
+body[data-font-size] .home-todo-add input,
+body[data-font-size] .home-todo-add input,
+body[data-font-size] .week-event-text,
+body[data-font-size] .week-event-text,
+body[data-font-size] .task .txt,
+body[data-font-size] .task .txt,
+body[data-font-size] .week-memo-editor,
+body[data-font-size] .week-memo-editor,
+body[data-font-size] .sticky-title,
+body[data-font-size] .sticky-title,
+body[data-font-size] .sticky-body,
+body[data-font-size] .sticky-body,
+body[data-font-size] .scratch-rich-editor,
+body[data-font-size] .scratch-rich-editor{
   font-size:calc(var(--diary-original-size, 13px) + var(--diary-text-adjust))!important;
 }
-body[data-font-size="small"] .home-plan-event,body[data-font-size="large"] .home-plan-event,
-body[data-font-size="small"] .home-plan-task,body[data-font-size="large"] .home-plan-task,
-body[data-font-size="small"] .home-todo-add input,body[data-font-size="large"] .home-todo-add input{--diary-original-size:11px}
-body[data-font-size="small"] .home-mini-event,body[data-font-size="large"] .home-mini-event{--diary-original-size:9px}
-body[data-font-size="small"] .home-mini-date>span,body[data-font-size="large"] .home-mini-date>span{--diary-original-size:11px}
-body[data-font-size="small"] .week-memo-editor,body[data-font-size="large"] .week-memo-editor{--diary-original-size:12px}
-body[data-font-size="small"] .sticky-title,body[data-font-size="large"] .sticky-title{--diary-original-size:17px}
-body[data-font-size="small"] .scratch-rich-editor,body[data-font-size="large"] .scratch-rich-editor{--diary-original-size:14px}
-body[data-font-size="small"] .home-preview-line,body[data-font-size="large"] .home-preview-line{--diary-original-size:12px}
+body[data-font-size] .home-plan-event,body[data-font-size] .home-plan-event,
+body[data-font-size] .home-plan-task,body[data-font-size] .home-plan-task,
+body[data-font-size] .home-todo-add input,body[data-font-size] .home-todo-add input{--diary-original-size:11px}
+body[data-font-size] .home-mini-event,body[data-font-size] .home-mini-event{--diary-original-size:9px}
+body[data-font-size] .home-mini-date>span,body[data-font-size] .home-mini-date>span{--diary-original-size:11px}
+body[data-font-size] .week-memo-editor,body[data-font-size] .week-memo-editor{--diary-original-size:12px}
+body[data-font-size] .sticky-title,body[data-font-size] .sticky-title{--diary-original-size:17px}
+body[data-font-size] .scratch-rich-editor,body[data-font-size] .scratch-rich-editor{--diary-original-size:14px}
+body[data-font-size] .home-preview-line,body[data-font-size] .home-preview-line{--diary-original-size:12px}
 /* 주간계획의 날짜별 할 일과 일정, 메모/회의록 입력 본문 */
-body[data-font-size="small"] .weekly-full .wday,
-body[data-font-size="large"] .weekly-full .wday,
-body[data-font-size="small"] .notepad-page textarea,
-body[data-font-size="large"] .notepad-page textarea,
-body[data-font-size="small"] .sticky-page textarea,
-body[data-font-size="large"] .sticky-page textarea{
+body[data-font-size] .weekly-full .wday,
+body[data-font-size] .weekly-full .wday,
+body[data-font-size] .notepad-page textarea,
+body[data-font-size] .notepad-page textarea,
+body[data-font-size] .sticky-page textarea,
+body[data-font-size] .sticky-page textarea{
  font-size:calc(13px + var(--diary-text-adjust))!important;
 }
 </style>
-</head>
+<style>
+/* v12.49: 월간계획도 숫자 크기에 연동 */
+body[data-font-size] .ev,
+body[data-font-size] .monthly-full .task .txt{font-size:calc(13px + var(--diary-text-adjust,0px))!important}
+</style></head>
 <body>
 <div class="app tab-app home-active">
   <header class="tab-top">
@@ -2217,9 +2221,13 @@ body[data-font-size="large"] .sticky-page textarea{
     <div class="setting-group">
       <label for="fontSizeSelect">글씨 크기</label>
       <select id="fontSizeSelect">
-        <option value="small">작게</option>
-        <option value="normal">기본</option>
-        <option value="large">크게</option>
+        <option value="10">10px</option>
+        <option value="11">11px</option>
+        <option value="12">12px (기본)</option>
+        <option value="13">13px</option>
+        <option value="14">14px</option>
+        <option value="15">15px</option>
+        <option value="16">16px</option>
       </select>
     </div>
     <div class="setting-group">
@@ -2913,7 +2921,7 @@ function showView(view){
 document.querySelectorAll('.tab-btn[data-view]').forEach(b=>b.onclick=()=>showView(b.dataset.view));
 
 /* ---------- 디자인 설정 ---------- */
-const DEFAULT_PREFS={theme:'pink',outerBg:'pink',fontSize:'normal',fontFamily:'gothic'};
+const DEFAULT_PREFS={theme:'pink',outerBg:'pink',fontSize:'12',fontFamily:'gothic'};
 const OUTER_BACKGROUNDS={pink:'#f8e9ee',white:'#ffffff',cream:'#faf5e8',mint:'#eaf6f0',sky:'#ebf4fc',lavender:'#f1ecfa',gray:'#f1f2f4'};
 function loadPrefs(){
   try{return {...DEFAULT_PREFS,...JSON.parse(localStorage.getItem('workDiaryPrefs')||'{}')}}catch(e){return {...DEFAULT_PREFS}}
@@ -2922,9 +2930,13 @@ function applyPrefs(p){
   document.body.dataset.theme=p.theme;
   document.body.style.setProperty('--outer-background',OUTER_BACKGROUNDS[p.outerBg]||OUTER_BACKGROUNDS.pink);
   document.querySelectorAll('[data-outer-bg]').forEach(b=>{const selected=b.dataset.outerBg===(p.outerBg||'pink');b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));});
-  document.body.dataset.fontSize=p.fontSize;
+  const legacySize={small:10,normal:12,large:14};
+  const size=Math.min(16,Math.max(10,Number(legacySize[p.fontSize]||p.fontSize)||12));
+  document.body.dataset.fontSize=String(size);
+  document.body.style.setProperty('--diary-text-adjust',(size-12)+'px');
+  document.body.style.fontSize=(size+3)+'px';
   document.body.dataset.fontFamily=p.fontFamily;
-  $('#fontSizeSelect').value=p.fontSize;
+  $('#fontSizeSelect').value=String(size);
   $('#fontFamilySelect').value=p.fontFamily;
   document.querySelectorAll('[data-theme]').forEach(b=>b.classList.toggle('active',b.dataset.theme===p.theme));
 }
