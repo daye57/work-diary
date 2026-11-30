@@ -1981,7 +1981,7 @@ body:has(.tab-app.home-active){height:100%;overflow-y:hidden!important}
 .tab-app.home-active .home-plan-day > .home-plan-list:nth-of-type(1){
   flex:0 0 auto!important;
   height:auto!important;
-  max-height:57px!important;
+  max-height:110px!important;
   min-height:0!important;
   overflow-y:auto!important;
 }
@@ -2754,6 +2754,16 @@ function renderHome(){
       <div class="home-todo-add"><input type="text" data-home-task-input="${k}" placeholder="+ 할 일 입력" aria-label="${k} 할 일 추가"><button type="button" data-home-add-task="${k}" title="할 일 저장">↵</button></div>
     </div>`;
   }).join('');
+  // 일정은 최대 3건까지 온전히 노출. 내용이 줄바꿈되는 경우도 실제 높이를 측정.
+  $('#homeWeekPlan').querySelectorAll('.home-plan-day').forEach(day=>{
+    const list=day.querySelector('.home-plan-list');
+    if(!list)return;
+    const items=Array.from(list.querySelectorAll('.home-plan-event'));
+    if(items.length===0)return;
+    const last=items[Math.min(items.length,3)-1];
+    const height=Math.ceil(last.offsetTop+last.offsetHeight-items[0].offsetTop+parseFloat(getComputedStyle(last).marginBottom||0)+2);
+    list.style.setProperty('max-height',Math.max(90,height)+'px','important');
+  });
   const y=todayDate.getFullYear(),m=todayDate.getMonth();
   buildHolidays(y);
   $('#homeMiniMonthTitle').textContent=`${y}년 ${m+1}월`;
