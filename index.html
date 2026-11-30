@@ -1976,6 +1976,22 @@ body:has(.tab-app.home-active){height:100%;overflow-y:hidden!important}
 .tab-app.home-active .home-mini-blank{min-height:0!important;align-self:stretch!important}
 .tab-app.home-active .home-mini-date>span{font-size:11px!important}
 </style>
+<style>
+/* v12.46: 홈 주간계획은 할 일 중심. 일정은 약 3줄만 노출하고 초과분은 내부 스크롤. */
+.tab-app.home-active .home-plan-day > .home-plan-list:nth-of-type(1){
+  flex:0 0 auto!important;
+  height:auto!important;
+  max-height:57px!important;
+  min-height:0!important;
+  overflow-y:auto!important;
+}
+.tab-app.home-active .home-plan-day > .home-plan-list:nth-of-type(2){
+  flex:1 1 auto!important;
+  min-height:0!important;
+  max-height:none!important;
+  overflow-y:auto!important;
+}
+</style>
 </head>
 <body>
 <div class="app tab-app home-active">
