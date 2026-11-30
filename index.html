@@ -1945,6 +1945,37 @@ body:has(.tab-app.home-active){height:100%;overflow-y:hidden!important}
 .weekly-full .week-head{min-height:52px;height:auto!important;gap:12px}
 @media(max-width:650px){.weekly-full .week-range{font-size:17px!important}.weekly-full .weeknav button{min-width:36px;min-height:36px}}
 </style>
+<style>
+/* v12.43 홈: 주간계획 편집 및 세로 공간 확대 */
+.tab-app.home-active .home-page{grid-template-rows:minmax(0,1.08fr) minmax(0,.92fr)!important}
+.tab-app.home-active .home-week-plan{height:calc(100% - 34px)!important}
+.tab-app.home-active .home-plan-day{cursor:default!important;gap:3px!important}
+.tab-app.home-active .home-plan-list{flex:1 1 0;min-height:0;overflow-y:auto!important}
+.tab-app.home-active .home-plan-event,.tab-app.home-active .home-plan-task{display:flex;align-items:flex-start;gap:5px;font-size:11px}
+.tab-app.home-active .home-plan-event input,.tab-app.home-active .home-plan-task input{flex:0 0 auto;width:13px;height:13px;margin:2px 0 0;accent-color:var(--accent,#b88e9a);cursor:pointer}
+.tab-app.home-active .home-item-text{flex:1;min-width:0;overflow-wrap:anywhere;cursor:pointer}
+.tab-app.home-active .home-item-text:hover{text-decoration:underline}
+.tab-app.home-active .home-item-text.home-done{text-decoration:line-through;opacity:.55}
+.tab-app.home-active .home-plan-label{display:flex;justify-content:space-between;align-items:center}
+.tab-app.home-active .home-inline-add{font-size:15px;border:0;background:transparent;cursor:pointer;padding:0 5px;color:inherit}
+.tab-app.home-active .home-todo-add{display:flex;flex:0 0 auto;min-width:0;gap:3px}
+.tab-app.home-active .home-todo-add input{width:100%;min-width:0;font-size:11px;border:1px solid #e6ddd5;border-radius:5px;padding:4px;background:#fff}
+.tab-app.home-active .home-todo-add button{border:1px solid #e6ddd5;background:#fff;border-radius:5px;cursor:pointer}
+@media(max-width:850px){
+ .tab-app.home-active .home-page{grid-template-rows:minmax(0,1.08fr) minmax(0,.92fr)!important}
+}
+</style>
+<style>
+/* v12.45: 홈 월간 달력의 남는 흰 여백을 날짜 칸에 배분 (기존 홈 상하 비율 유지) */
+.tab-app.home-active .home-mini-month{
+  grid-template-rows:22px repeat(var(--home-month-weeks, 6),minmax(0,1fr))!important;
+  align-content:stretch!important;
+  height:100%!important;
+}
+.tab-app.home-active .home-mini-date,
+.tab-app.home-active .home-mini-blank{min-height:0!important;align-self:stretch!important}
+.tab-app.home-active .home-mini-date>span{font-size:11px!important}
+</style>
 </head>
 <body>
 <div class="app tab-app home-active">
@@ -2436,7 +2467,7 @@ async function setWeeklyScheduleChecked(dateStr,eventId,checked){
     }
   });
   weeklyScheduleCheckPending.set(wk,work);
-  try{await work;renderWeek();}
+  try{await work;renderWeek();refreshHomeIfActive();}
   catch(err){
     console.error('주간 일정 체크 저장 실패:',err);
     setSync('일정 체크 저장 실패','error');
@@ -2481,6 +2512,7 @@ function saveUnifiedWeekMemo(wk,editor){
   weekMemoSaveQueues.set(wk,next);
   next.finally(()=>{if(weekMemoSaveQueues.get(wk)===next)weekMemoSaveQueues.delete(wk)});
 }
+function refreshHomeIfActive(){if(currentView==='home')renderHome();}
 function renderWeek(){
  let end=new Date(weekStart);end.setDate(end.getDate()+6);
  $('#wr').textContent=`${weekStart.getMonth()+1}.${weekStart.getDate()} — ${end.getMonth()+1}.${end.getDate()}`;
@@ -2635,7 +2667,7 @@ async function addTask(k,input,col){
     });
     input.value='';
     input.dataset.color='';
-    renderWeek();
+    renderWeek();refreshHomeIfActive();
     setSync('저장됨');
   }catch(e){
     console.error(e);
@@ -2646,9 +2678,9 @@ async function addTask(k,input,col){
 
 async function updateTask(id,done){
  const found=Object.values(tasks).flat().find(t=>t.id===id); if(!found)return;
- found.done=done; renderWeek();
+ found.done=done; renderWeek();refreshHomeIfActive();
  try{await apiPost({action:'update',id,done})}
- catch(e){found.done=!done;renderWeek();setSync('저장 실패','error');alert('완료 상태를 저장하지 못했습니다.')}
+ catch(e){found.done=!done;renderWeek();refreshHomeIfActive();setSync('저장 실패','error');alert('완료 상태를 저장하지 못했습니다.')}
 }
 
 async function deleteTask(id){
@@ -2658,7 +2690,7 @@ async function deleteTask(id){
    if(i>=0){holder=k;idx=i;break}
  }
  if(holder===null)return;
- const removed=tasks[holder].splice(idx,1)[0]; renderWeek();
+ const removed=tasks[holder].splice(idx,1)[0]; renderWeek();refreshHomeIfActive();
  try{await apiPost({action:'delete',id})}
  catch(e){tasks[holder].splice(idx,0,removed);renderWeek();setSync('삭제 실패','error');alert('할 일을 삭제하지 못했습니다.')}
 }
@@ -2686,11 +2718,25 @@ function renderHome(){
   const weekDates=Array.from({length:5},(_,i)=>{const d=new Date(start);d.setDate(d.getDate()+i);return d});
   const last=weekDates[4];
   $('#homeWeekRange').textContent=`${start.getMonth()+1}.${start.getDate()} ~ ${last.getMonth()+1}.${last.getDate()}`;
+  const weeklyChecks=readWeeklyScheduleChecks(key(start));
   $('#homeWeekPlan').innerHTML=weekDates.map((d,i)=>{
     const k=key(d), ev=events[k]||[], ts=tasks[k]||[], today=k===todayKey;
-    const schedule=ev.length?ev.map(e=>`<div class="home-plan-event ${e.color?'mark-'+e.color:''}">${esc(e.text)}</div>`).join(''):'<span class="home-plan-empty">일정 없음</span>';
-    const todos=ts.length?ts.map(t=>`<div class="home-plan-task ${t.done?'is-done':''}"><span>${t.done?'☑':'☐'}</span><span>${esc(t.text)}</span></div>`).join(''):'<span class="home-plan-empty">할 일 없음</span>';
-    return `<button type="button" class="home-plan-day ${today?'is-today':''}" data-home-date="${k}" title="${d.getMonth()+1}월 ${d.getDate()}일 주간계획 열기"><span class="home-plan-date">${['월','화','수','목','금','토','일'][i]} <strong>${d.getDate()}</strong></span><span class="home-plan-label">일정</span><span class="home-plan-list">${schedule}</span><span class="home-plan-label">할 일</span><span class="home-plan-list">${todos}</span></button>`;
+    const schedule=ev.length?ev.map(e=>`<div class="home-plan-event ${e.color?'mark-'+e.color:''}">
+      <input type="checkbox" data-home-event-check="${esc(String(e.id))}" data-date="${k}" ${weeklyChecks[String(e.id)]?'checked':''} aria-label="일정 완료">
+      <span class="home-item-text ${weeklyChecks[String(e.id)]?'home-done':''}" data-home-edit-event="${esc(String(e.id))}" data-date="${k}" title="일정 수정">${esc(e.text)}</span>
+    </div>`).join(''):'<span class="home-plan-empty">일정 없음</span>';
+    const todos=ts.length?ts.map(t=>`<div class="home-plan-task">
+      <input type="checkbox" data-home-task-check="${esc(String(t.id))}" ${t.done?'checked':''} aria-label="할 일 완료">
+      <span class="home-item-text ${t.done?'home-done':''}" data-home-edit-task="${esc(String(t.id))}" data-date="${k}" title="할 일 수정">${esc(t.text)}</span>
+    </div>`).join(''):'<span class="home-plan-empty">할 일 없음</span>';
+    return `<div class="home-plan-day ${today?'is-today':''}">
+      <span class="home-plan-date">${['월','화','수','목','금'][i]} <strong>${d.getDate()}</strong></span>
+      <span class="home-plan-label">일정 <button type="button" class="home-inline-add" data-home-add-event="${k}" aria-label="${k} 일정 추가">＋</button></span>
+      <div class="home-plan-list">${schedule}</div>
+      <span class="home-plan-label">할 일</span>
+      <div class="home-plan-list">${todos}</div>
+      <div class="home-todo-add"><input type="text" data-home-task-input="${k}" placeholder="+ 할 일 입력" aria-label="${k} 할 일 추가"><button type="button" data-home-add-task="${k}" title="할 일 저장">↵</button></div>
+    </div>`;
   }).join('');
   const y=todayDate.getFullYear(),m=todayDate.getMonth();
   buildHolidays(y);
@@ -2700,6 +2746,8 @@ function renderHome(){
   for(let i=0;i<first;i++)cells.push(null);
   for(let d=1;d<=lastDate;d++)cells.push(new Date(y,m,d));
   while(cells.length%7)cells.push(null);
+  // 달의 실제 주 수(4~6주)에 맞춰 달력 칸이 남는 높이를 채우도록 설정
+  $('#homeMiniMonth').style.setProperty('--home-month-weeks',String(cells.length/7));
   $('#homeMiniMonth').innerHTML=['일','월','화','수','목','금','토'].map((x,i)=>`<span class="home-mini-weekday ${i===0?'sun':''}">${x}</span>`).join('')+cells.map(d=>{
     if(!d)return '<span class="home-mini-blank"></span>';
     const k=key(d),ev=events[k]||[],hol=holidays[k]||'',isToday=k===todayKey;
@@ -2724,7 +2772,33 @@ function renderHome(){
   $('#homeMemoPreview').innerHTML=titleLines(memoTitles,'작성된 메모가 없어요.');
   $('#homeMeetingPreview').innerHTML=titleLines(meetingTitles,'작성된 회의록이 없어요.');
   root.querySelectorAll('[data-home-go]').forEach(btn=>btn.onclick=()=>showView(btn.dataset.homeGo));
-  root.querySelectorAll('[data-home-date]').forEach(btn=>btn.onclick=()=>{const [y,m,d]=btn.dataset.homeDate.split('-').map(Number);selected=new Date(y,m-1,d);weekStart=monday(selected);showView('weekly')});
+  root.querySelectorAll('[data-home-event-check]').forEach(x=>x.onchange=()=>setWeeklyScheduleChecked(x.dataset.date,x.dataset.homeEventCheck,x.checked));
+  root.querySelectorAll('[data-home-task-check]').forEach(x=>x.onchange=()=>updateTask(x.dataset.homeTaskCheck,x.checked));
+  root.querySelectorAll('[data-home-edit-event]').forEach(x=>x.onclick=()=>{
+    const item=(events[x.dataset.date]||[]).find(t=>String(t.id)===x.dataset.homeEditEvent);
+    if(item)openEdit('event',x.dataset.date,item);
+  });
+  root.querySelectorAll('[data-home-edit-task]').forEach(x=>x.onclick=()=>{
+    const item=(tasks[x.dataset.date]||[]).find(t=>String(t.id)===x.dataset.homeEditTask);
+    if(item)openEdit('task',x.dataset.date,item);
+  });
+  root.querySelectorAll('[data-home-add-event]').forEach(x=>x.onclick=()=>{
+    modalKey=x.dataset.homeAddEvent;
+    const [y,m,d]=modalKey.split('-').map(Number);
+    $('#modalDate').textContent=`${m}월 ${d}일 일정`;
+    $('#eventText').value='';
+    $('#modal').classList.add('on');
+    $('#eventText').focus();
+  });
+  root.querySelectorAll('[data-home-add-task]').forEach(x=>x.onclick=()=>{
+    const k=x.dataset.homeAddTask;
+    const input=root.querySelector(`[data-home-task-input="${k}"]`);
+    if(input)addTask(k,input,0);
+  });
+  root.querySelectorAll('[data-home-task-input]').forEach(x=>x.onkeydown=e=>{
+    if(e.key==='Enter'){e.preventDefault();addTask(x.dataset.homeTaskInput,x,0);}
+  });
+
   root.querySelectorAll('[data-home-month-date]').forEach(btn=>btn.onclick=()=>{const [y,m,d]=btn.dataset.homeMonthDate.split('-').map(Number);selected=new Date(y,m-1,d);month=new Date(y,m-1,1);showView('monthly')});
 }
 
@@ -3008,7 +3082,7 @@ $('#editSave').onclick=async()=>{
    if(item){item.text=v;item.color=editState.color}
    $('#editModal').classList.remove('on');
    renderCal();
-   renderWeek();
+   renderWeek();refreshHomeIfActive();
    setSync('저장됨','ok');
  }catch(err){
    console.error(err);
@@ -3054,7 +3128,7 @@ $('#save').onclick=async()=>{
    const r=await apiPost({action:'add',type:'event',date:modalKey,position:'',content:v,color});
    (events[modalKey]??=[]).push({id:r.id,text:v,color});
    renderCal();
-   renderWeek();
+   renderWeek();refreshHomeIfActive();
  }catch(e){console.error(e);setSync('저장 실패','error');alert('일정을 저장하지 못했습니다.')}
 };
 
