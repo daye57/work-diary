@@ -1992,6 +1992,70 @@ body:has(.tab-app.home-active){height:100%;overflow-y:hidden!important}
   overflow-y:auto!important;
 }
 </style>
+
+<style>
+/* v12.48: 글씨 크기 설정을 모든 주요 탭의 본문에 적용 (기본은 기존 크기 유지) */
+body[data-font-size="small"]{--diary-text-adjust:-2px}
+body[data-font-size="normal"]{--diary-text-adjust:0px}
+body[data-font-size="large"]{--diary-text-adjust:3px}
+body[data-font-size="small"] .home-page,
+body[data-font-size="large"] .home-page,
+body[data-font-size="small"] .weekly-full,
+body[data-font-size="large"] .weekly-full,
+body[data-font-size="small"] .sticky-page,
+body[data-font-size="large"] .sticky-page,
+body[data-font-size="small"] .notepad-page,
+body[data-font-size="large"] .notepad-page,
+body[data-font-size="small"] .settings-page,
+body[data-font-size="large"] .settings-page{
+  --diary-font-delta:var(--diary-text-adjust);
+}
+/* 기존 !important 고정 크기보다 우선 적용되는 상세 본문 규칙 */
+body[data-font-size="small"] .home-plan-event,
+body[data-font-size="large"] .home-plan-event,
+body[data-font-size="small"] .home-plan-task,
+body[data-font-size="large"] .home-plan-task,
+body[data-font-size="small"] .home-preview-line,
+body[data-font-size="large"] .home-preview-line,
+body[data-font-size="small"] .home-mini-event,
+body[data-font-size="large"] .home-mini-event,
+body[data-font-size="small"] .home-mini-date>span,
+body[data-font-size="large"] .home-mini-date>span,
+body[data-font-size="small"] .home-todo-add input,
+body[data-font-size="large"] .home-todo-add input,
+body[data-font-size="small"] .week-event-text,
+body[data-font-size="large"] .week-event-text,
+body[data-font-size="small"] .task .txt,
+body[data-font-size="large"] .task .txt,
+body[data-font-size="small"] .week-memo-editor,
+body[data-font-size="large"] .week-memo-editor,
+body[data-font-size="small"] .sticky-title,
+body[data-font-size="large"] .sticky-title,
+body[data-font-size="small"] .sticky-body,
+body[data-font-size="large"] .sticky-body,
+body[data-font-size="small"] .scratch-rich-editor,
+body[data-font-size="large"] .scratch-rich-editor{
+  font-size:calc(var(--diary-original-size, 13px) + var(--diary-text-adjust))!important;
+}
+body[data-font-size="small"] .home-plan-event,body[data-font-size="large"] .home-plan-event,
+body[data-font-size="small"] .home-plan-task,body[data-font-size="large"] .home-plan-task,
+body[data-font-size="small"] .home-todo-add input,body[data-font-size="large"] .home-todo-add input{--diary-original-size:11px}
+body[data-font-size="small"] .home-mini-event,body[data-font-size="large"] .home-mini-event{--diary-original-size:9px}
+body[data-font-size="small"] .home-mini-date>span,body[data-font-size="large"] .home-mini-date>span{--diary-original-size:11px}
+body[data-font-size="small"] .week-memo-editor,body[data-font-size="large"] .week-memo-editor{--diary-original-size:12px}
+body[data-font-size="small"] .sticky-title,body[data-font-size="large"] .sticky-title{--diary-original-size:17px}
+body[data-font-size="small"] .scratch-rich-editor,body[data-font-size="large"] .scratch-rich-editor{--diary-original-size:14px}
+body[data-font-size="small"] .home-preview-line,body[data-font-size="large"] .home-preview-line{--diary-original-size:12px}
+/* 주간계획의 날짜별 할 일과 일정, 메모/회의록 입력 본문 */
+body[data-font-size="small"] .weekly-full .wday,
+body[data-font-size="large"] .weekly-full .wday,
+body[data-font-size="small"] .notepad-page textarea,
+body[data-font-size="large"] .notepad-page textarea,
+body[data-font-size="small"] .sticky-page textarea,
+body[data-font-size="large"] .sticky-page textarea{
+ font-size:calc(13px + var(--diary-text-adjust))!important;
+}
+</style>
 </head>
 <body>
 <div class="app tab-app home-active">
