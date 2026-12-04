@@ -2492,6 +2492,13 @@ a.shortcut-link:hover{background:var(--shortcut-button-bg,#d6e8f2)!important;fil
  #shortcutGroups .shortcut-group-full .shortcut-grid,#shortcutGroups .shortcut-group-half .shortcut-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
 </style>
+<style id="home-week-height-v1270">
+/* 홈 화면 상단 주간계획을 조금 더 길게 */
+.tab-app.home-active .home-page > .home-card:first-child{
+ height:clamp(365px,49vh,495px)!important;
+ min-height:365px!important;
+}
+</style>
 </head>
 <body>
 <div class="app tab-app home-active">
