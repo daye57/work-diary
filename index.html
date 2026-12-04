@@ -2446,10 +2446,15 @@ a.shortcut-link:hover{background:var(--shortcut-button-bg,#d6e8f2)!important;fil
 #shortcutGroups .shortcut-group{margin-bottom:0;min-width:0}
 #shortcutGroups .shortcut-group-full{grid-column:1/-1}
 #shortcutGroups .shortcut-group-half{grid-column:span 1}
-#shortcutGroups .shortcut-group-half .shortcut-grid{grid-template-columns:repeat(auto-fill,minmax(115px,1fr));gap:9px}
+#shortcutGroups .shortcut-group-half .shortcut-grid{grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:12px}
 .shortcut-layout-label{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#655e63}
 .shortcut-layout-label select{max-width:116px;border:1px solid #d5cbd0;background:#fff;border-radius:7px;padding:5px;font:inherit;color:#554d52}
 @media(max-width:850px){#shortcutGroups{grid-template-columns:minmax(0,1fr)}#shortcutGroups .shortcut-group-half{grid-column:1/-1}}
+</style><style>
+/* v12.65: 전체/절반 분류에서 동일한 바로가기 버튼 폭 유지 */
+#shortcutGroups .shortcut-group .shortcut-grid{grid-template-columns:repeat(auto-fill,155px);gap:12px;justify-content:start}
+#shortcutGroups .shortcut-group .shortcut-item{width:155px;max-width:100%}
+@media(max-width:420px){#shortcutGroups .shortcut-group .shortcut-grid{grid-template-columns:repeat(auto-fill,minmax(125px,1fr))}#shortcutGroups .shortcut-group .shortcut-item{width:auto}}
 </style></head>
 <body>
 <div class="app tab-app home-active">
