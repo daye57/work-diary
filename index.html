@@ -2473,7 +2473,15 @@ a.shortcut-link:hover{background:var(--shortcut-button-bg,#d6e8f2)!important;fil
 .scratch-ink-surface{position:relative;min-height:330px}
 .notepad-page #scratchInkScroll #scratchBody.scratch-rich-editor{height:auto!important;max-height:none!important;min-height:330px!important;overflow:visible!important;border:0!important;resize:none!important}
 #scratchInkCanvas{position:absolute;left:0;top:0;z-index:3;touch-action:none;pointer-events:none}
-</style></head>
+</style>
+<style id="shortcut-size-v1269">
+/* 업무 바로가기: 전체/절반 분류 모두 동일한 버튼 크기 */
+#shortcutGroups .shortcut-grid,
+#shortcutGroups .shortcut-group-half .shortcut-grid{grid-template-columns:repeat(auto-fill,175px)!important;gap:12px!important;justify-content:start!important}
+#shortcutGroups .shortcut-link{min-height:54px!important;font-size:15px!important;padding:12px 10px!important;line-height:1.35!important}
+@media(max-width:480px){#shortcutGroups .shortcut-grid,#shortcutGroups .shortcut-group-half .shortcut-grid{grid-template-columns:repeat(auto-fill,minmax(145px,1fr))!important}}
+</style>
+</head>
 <body>
 <div class="app tab-app home-active">
   <header class="tab-top">
