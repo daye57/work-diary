@@ -2461,6 +2461,18 @@ a.shortcut-link:hover{background:var(--shortcut-button-bg,#d6e8f2)!important;fil
 .shortcut-group-handle:active{cursor:grabbing!important}
 .shortcut-group.shortcut-group-dragging{opacity:.45}
 .shortcut-group.shortcut-group-drop-target{outline:3px dashed #b984ae;outline-offset:4px;border-radius:12px}
+</style><style>
+.scratch-ink-tools{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin:8px 0}
+.scratch-ink-tools button{border:1px solid var(--line);background:#fff;border-radius:7px;padding:6px 9px;cursor:pointer;font-size:12px}
+.scratch-ink-tools button.ink-active{background:#e9dff0;border-color:#ae8bb8;font-weight:700}
+.scratch-ink-tools label{display:flex;align-items:center;gap:4px;font-size:11px}
+.scratch-ink-tools input[type=color]{width:29px;height:27px;padding:1px;border:0}
+.scratch-ink-tools input[type=range]{width:68px}
+.scratch-ink-hint{font-size:11px;color:var(--muted)}
+.scratch-ink-scroll{position:relative;overflow:auto;flex:1;min-height:300px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.scratch-ink-surface{position:relative;min-height:330px}
+.notepad-page #scratchInkScroll #scratchBody.scratch-rich-editor{height:auto!important;max-height:none!important;min-height:330px!important;overflow:visible!important;border:0!important;resize:none!important}
+#scratchInkCanvas{position:absolute;left:0;top:0;z-index:3;touch-action:none;pointer-events:none}
 </style></head>
 <body>
 <div class="app tab-app home-active">
@@ -2540,7 +2552,22 @@ a.shortcut-link:hover{background:var(--shortcut-button-bg,#d6e8f2)!important;fil
               <button type="button" data-scratch-format="insertUnorderedList" title="글머리 기호">• 목록</button>
               <button type="button" data-scratch-format="removeFormat" title="선택한 글자의 서식 지우기">서식 지우기</button>
             </div>
-            <div id="scratchBody" class="scratch-rich-editor" contenteditable="true" role="textbox" aria-label="회의록 본문" aria-multiline="true" spellcheck="false" autocorrect="off" data-placeholder="회의 내용을 자유롭게 작성하세요."></div>
+            <div class="scratch-ink-tools">
+              <button type="button" data-ink-tool="text" class="ink-active">⌨ 텍스트</button>
+              <button type="button" data-ink-tool="pen">✎ 펜</button>
+              <button type="button" data-ink-tool="highlight">▰ 형광펜</button>
+              <button type="button" data-ink-tool="erase">⌫ 지우개</button>
+              <label>색상 <input id="scratchInkColor" type="color" value="#305ca8"></label>
+              <label>굵기 <input id="scratchInkWidth" type="range" min="1" max="18" value="3"></label>
+              <button type="button" id="scratchInkUndo">↶ 필기 취소</button>
+              <span class="scratch-ink-hint">펜 모드에서 애플펜슬 또는 마우스로 필기</span>
+            </div>
+            <div id="scratchInkScroll" class="scratch-ink-scroll">
+              <div id="scratchInkSurface" class="scratch-ink-surface">
+                            <div id="scratchBody" class="scratch-rich-editor" contenteditable="true" role="textbox" aria-label="회의록 본문" aria-multiline="true" spellcheck="false" autocorrect="off" data-placeholder="회의 내용을 자유롭게 작성하세요."></div>
+                <canvas id="scratchInkCanvas" aria-label="회의록 손글씨 필기 영역"></canvas>
+              </div>
+            </div>
             <div class="scratch-meta" id="scratchMeta">새 메모</div>
             <div class="scratch-actions">
               <button type="button" class="danger" id="deleteScratch" disabled>삭제</button>
@@ -3709,7 +3736,103 @@ function sanitizeScratchHtml(html){
   clean(template.content);
   return template.innerHTML;
 }
+
+/* v12.67: 같은 회의록 본문에 텍스트와 투명 필기 레이어 함께 저장 */
+const MEETING_INK_TAG='[[WORKDIARY_INK_V1:';
+let meetingInkStrokes=[],meetingInkTool='text',meetingInkCurrent=null;
+const inkCanvas=document.getElementById('scratchInkCanvas');
+const inkSurface=document.getElementById('scratchInkSurface');
+const inkScroll=document.getElementById('scratchInkScroll');
+function decodeMeetingInk(raw){
+ const text=String(raw||''),idx=text.lastIndexOf(MEETING_INK_TAG);
+ meetingInkStrokes=[];
+ if(idx<0||!text.endsWith(']]'))return text;
+ try{
+  const payload=JSON.parse(decodeURIComponent(text.slice(idx+MEETING_INK_TAG.length,-2)));
+  if(!Array.isArray(payload.strokes))return text;
+  meetingInkStrokes=payload.strokes.filter(st=>Array.isArray(st.points)&&st.points.length).slice(0,2500);
+  return text.slice(0,idx);
+ }catch(e){return text;}
+}
+function encodeMeetingInk(body){
+ if(!meetingInkStrokes.length)return body;
+ return body+MEETING_INK_TAG+encodeURIComponent(JSON.stringify({strokes:meetingInkStrokes}))+']]';
+}
+function inkDimensions(){
+ const editor=document.getElementById('scratchBody');
+ return {w:Math.max(1,inkSurface.clientWidth),h:Math.max(330,editor.scrollHeight,inkScroll.clientHeight)};
+}
+function refreshMeetingInk(){
+ requestAnimationFrame(()=>{
+  const {w,h}=inkDimensions();
+  inkSurface.style.minHeight=h+'px';
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  inkCanvas.style.width=w+'px';inkCanvas.style.height=h+'px';
+  inkCanvas.width=Math.round(w*dpr);inkCanvas.height=Math.round(h*dpr);
+  const ctx=inkCanvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  for(const stroke of [...meetingInkStrokes,...(meetingInkCurrent?[meetingInkCurrent]:[])]){
+   if(!stroke.points?.length)continue;
+   ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+   ctx.globalAlpha=stroke.tool==='highlight'?.28:1;
+   ctx.strokeStyle=stroke.color||'#305ca8';ctx.lineWidth=stroke.width||3;
+   ctx.beginPath();
+   stroke.points.forEach((pt,i)=>{
+    const x=pt[0]*w,y=pt[1];if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+   });
+   if(stroke.points.length===1){const pt=stroke.points[0];ctx.lineTo(pt[0]*w+.01,pt[1]+.01);}
+   ctx.stroke();ctx.restore();
+  }
+ });
+}
+function setMeetingInkTool(tool){
+ meetingInkTool=tool;
+ inkCanvas.style.pointerEvents=tool==='text'?'none':'auto';
+ inkCanvas.style.cursor=tool==='erase'?'cell':'crosshair';
+ document.querySelectorAll('[data-ink-tool]').forEach(b=>b.classList.toggle('ink-active',b.dataset.inkTool===tool));
+ if(tool==='text')document.getElementById('scratchBody').focus();
+ refreshMeetingInk();
+}
+document.querySelectorAll('[data-ink-tool]').forEach(b=>b.onclick=()=>setMeetingInkTool(b.dataset.inkTool));
+function inkPoint(e){
+ const r=inkCanvas.getBoundingClientRect();
+ return [Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),Math.max(0,e.clientY-r.top)];
+}
+inkCanvas.addEventListener('pointerdown',e=>{
+ if(meetingInkTool==='text')return;
+ e.preventDefault();inkCanvas.setPointerCapture(e.pointerId);
+ const point=inkPoint(e);
+ if(meetingInkTool==='erase'){
+  const {w}=inkDimensions();
+  const distance=(p)=>Math.hypot((p[0]-point[0])*w,p[1]-point[1]);
+  const idx=meetingInkStrokes.findLastIndex(st=>st.points.some(p=>distance(p)<14));
+  if(idx>=0)meetingInkStrokes.splice(idx,1);
+ }else{
+  meetingInkCurrent={tool:meetingInkTool,color:document.getElementById('scratchInkColor').value,
+   width:Number(document.getElementById('scratchInkWidth').value)*(meetingInkTool==='highlight'?2.5:1),points:[point]};
+ }
+ refreshMeetingInk();
+});
+inkCanvas.addEventListener('pointermove',e=>{
+ if(!inkCanvas.hasPointerCapture(e.pointerId))return;
+ if(meetingInkTool==='erase'){
+  const point=inkPoint(e),{w}=inkDimensions();
+  const idx=meetingInkStrokes.findLastIndex(st=>st.points.some(p=>Math.hypot((p[0]-point[0])*w,p[1]-point[1])<14));
+  if(idx>=0)meetingInkStrokes.splice(idx,1);
+ }else if(meetingInkCurrent)meetingInkCurrent.points.push(inkPoint(e));
+ refreshMeetingInk();
+});
+function finishMeetingInk(){if(meetingInkCurrent){meetingInkStrokes.push(meetingInkCurrent);meetingInkCurrent=null;}refreshMeetingInk();}
+inkCanvas.addEventListener('pointerup',finishMeetingInk);
+inkCanvas.addEventListener('pointercancel',finishMeetingInk);
+document.getElementById('scratchInkUndo').onclick=()=>{meetingInkStrokes.pop();refreshMeetingInk();};
+document.getElementById('scratchBody').addEventListener('input',refreshMeetingInk);
+window.addEventListener('resize',refreshMeetingInk);
+if(window.ResizeObserver)new ResizeObserver(refreshMeetingInk).observe(document.getElementById('scratchBody'));
+setMeetingInkTool('text');
+
 function loadScratchBody(raw){
+  raw=decodeMeetingInk(raw);
   const editor=$('#scratchBody');
   if(String(raw||'').startsWith(SCRATCH_RICH_PREFIX)) editor.innerHTML=sanitizeScratchHtml(String(raw).slice(SCRATCH_RICH_PREFIX.length));
   else editor.textContent=raw||'';
@@ -3717,7 +3840,7 @@ function loadScratchBody(raw){
 function serializeScratchBody(){
   const editor=$('#scratchBody');
   const html=sanitizeScratchHtml(editor.innerHTML);
-  return SCRATCH_RICH_PREFIX+html;
+  return encodeMeetingInk(SCRATCH_RICH_PREFIX+html);
 }
 document.querySelectorAll('[data-scratch-format]').forEach(btn=>{
   btn.addEventListener('mousedown',e=>e.preventDefault());
@@ -3763,6 +3886,7 @@ function newScratch(){
   $('#scratchTitle').value='';
   updateScratchCategoryControls();$('#scratchCategory').value=scratchFolderFilter==='전체'?'미분류':scratchFolderFilter;
   loadScratchBody('');
+  meetingInkStrokes=[];refreshMeetingInk();
   $('#scratchMeta').textContent='새 메모';
   $('#deleteScratch').disabled=true;
   renderScratchList();
@@ -3774,6 +3898,7 @@ function openScratch(id){
   $('#scratchTitle').value=s.title==='제목 없는 메모'?'':s.title;
   updateScratchCategoryControls();$('#scratchCategory').value=s.category||'미분류';
   loadScratchBody(s.body||'');
+  refreshMeetingInk();
   $('#scratchMeta').textContent='마지막 저장: '+scratchDateText(s);
   $('#deleteScratch').disabled=false;
   renderScratchList();
@@ -3785,7 +3910,7 @@ $('#saveScratch').onclick=async()=>{
   const category=$('#scratchCategory').value||'미분류';
   const position=encodeScratchPosition(title,category);
   const body=serializeScratchBody();
-  if(!$('#scratchBody').textContent.trim() && title==='제목 없는 메모'){alert('메모 내용을 입력해주세요.');return}
+  if(!$('#scratchBody').textContent.trim() && !meetingInkStrokes.length && title==='제목 없는 메모'){alert('메모 내용을 입력해주세요.');return}
   const now=new Date();
   const date=key(now);
   try{
