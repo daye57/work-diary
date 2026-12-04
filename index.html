@@ -2455,6 +2455,12 @@ a.shortcut-link:hover{background:var(--shortcut-button-bg,#d6e8f2)!important;fil
 #shortcutGroups .shortcut-group .shortcut-grid{grid-template-columns:repeat(auto-fill,155px);gap:12px;justify-content:start}
 #shortcutGroups .shortcut-group .shortcut-item{width:155px;max-width:100%}
 @media(max-width:420px){#shortcutGroups .shortcut-group .shortcut-grid{grid-template-columns:repeat(auto-fill,minmax(125px,1fr))}#shortcutGroups .shortcut-group .shortcut-item{width:auto}}
+</style><style>
+/* v12.66 분류 자체 순서 변경 */
+.shortcut-group-handle{cursor:grab!important;touch-action:none;background:#f5eef5!important;font-weight:700!important}
+.shortcut-group-handle:active{cursor:grabbing!important}
+.shortcut-group.shortcut-group-dragging{opacity:.45}
+.shortcut-group.shortcut-group-drop-target{outline:3px dashed #b984ae;outline-offset:4px;border-radius:12px}
 </style></head>
 <body>
 <div class="app tab-app home-active">
@@ -3350,14 +3356,54 @@ function shortcutButtonFullStyle(item){const bg=shortcutButtonColor(item);return
 function renderShortcuts(){
  const root=document.getElementById('shortcutGroups');if(!root)return;
  document.getElementById('shortcutEditToggle').textContent=shortcutEditing?'편집 완료':'편집';
- root.innerHTML=shortcutGroups.map((g,gi)=>`<section class="shortcut-group ${g.layout==="half"?"shortcut-group-half":"shortcut-group-full"}">
-  <div class="shortcut-group-title"><span class="shortcut-group-icon" style="color:${shortcutGroupColor(g,gi)}" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 21s-8.4-5.4-9.8-10.4C.7 5.4 4.4 2 7.9 3.1 9.6 3.6 11 4.8 12 6c1-1.2 2.4-2.4 4.1-2.9 3.5-1.1 7.2 1.3 5.7 7.5C20.4 15.6 12 21 12 21z"/></svg></span><h3>${esc(shortcutGroupName(g))}</h3>${shortcutEditing?`<button type="button" data-group-edit="${gi}">이름 수정</button><label class="shortcut-layout-label">너비 <select data-group-layout="${gi}" aria-label="${esc(shortcutGroupName(g))} 너비"><option value="full" ${g.layout!=="half"?"selected":""}>한 줄 전체</option><option value="half" ${g.layout==="half"?"selected":""}>절반(1/2)</option></select></label><label class="shortcut-color-label" title="분류 아이콘 색상 변경"><span>아이콘 색상</span><input type="color" data-group-color="${gi}" value="${shortcutGroupColor(g,gi)}" aria-label="${esc(shortcutGroupName(g))} 아이콘 색상" /></label><button type="button" data-group-delete="${gi}">분류 삭제</button>`:''}</div>
+ root.innerHTML=shortcutGroups.map((g,gi)=>`<section class="shortcut-group ${g.layout==="half"?"shortcut-group-half":"shortcut-group-full"}" data-group-drop="${gi}">
+  <div class="shortcut-group-title"><span class="shortcut-group-icon" style="color:${shortcutGroupColor(g,gi)}" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor"><path d="M12 21s-8.4-5.4-9.8-10.4C.7 5.4 4.4 2 7.9 3.1 9.6 3.6 11 4.8 12 6c1-1.2 2.4-2.4 4.1-2.9 3.5-1.1 7.2 1.3 5.7 7.5C20.4 15.6 12 21 12 21z"/></svg></span><h3>${esc(shortcutGroupName(g))}</h3>${shortcutEditing?`<button type="button" class="shortcut-group-handle" draggable="true" data-group-drag="${gi}" title="잡아서 분류 순서 변경" aria-label="${esc(shortcutGroupName(g))} 분류 드래그 이동">⠿ 이동</button><button type="button" data-group-shift="${gi}:-1" title="분류 앞으로 이동">↑</button><button type="button" data-group-shift="${gi}:1" title="분류 뒤로 이동">↓</button><button type="button" data-group-edit="${gi}">이름 수정</button><label class="shortcut-layout-label">너비 <select data-group-layout="${gi}" aria-label="${esc(shortcutGroupName(g))} 너비"><option value="full" ${g.layout!=="half"?"selected":""}>한 줄 전체</option><option value="half" ${g.layout==="half"?"selected":""}>절반(1/2)</option></select></label><label class="shortcut-color-label" title="분류 아이콘 색상 변경"><span>아이콘 색상</span><input type="color" data-group-color="${gi}" value="${shortcutGroupColor(g,gi)}" aria-label="${esc(shortcutGroupName(g))} 아이콘 색상" /></label><button type="button" data-group-delete="${gi}">분류 삭제</button>`:''}</div>
   <div class="shortcut-grid">${(g.items||[]).map((item,ii)=>{
     const url=shortcutUrl(item.url);
     return `<div class="shortcut-item" ${shortcutEditing?`draggable="true" data-shortcut-drag="${gi}:${ii}" title="드래그해서 위치 변경"`:""}>${url&&!shortcutEditing?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="shortcut-link" style="${shortcutButtonFullStyle(item)}">${esc(item.name)}</a>`:`<span class="shortcut-link ${!url?'shortcut-unset':''}" style="${shortcutButtonFullStyle(item)}">${esc(item.name)}</span>`}
       ${shortcutEditing?`<div class="shortcut-item-tools"><button type="button" data-link-move="${gi}:${ii}:-1" title="앞으로 이동" aria-label="${esc(item.name)} 앞으로 이동">←</button><button type="button" data-link-move="${gi}:${ii}:1" title="뒤로 이동" aria-label="${esc(item.name)} 뒤로 이동">→</button><button type="button" data-link-edit="${gi}:${ii}">수정</button><label class="shortcut-item-color" title="이 버튼의 색상 변경"><input type="color" data-link-color="${gi}:${ii}" value="${shortcutButtonColor(item)}" aria-label="${esc(item.name)} 버튼 색상" /></label><button type="button" data-link-delete="${gi}:${ii}">삭제</button></div>`:''}</div>`;
   }).join('')}</div>
  </section>`).join('');
+ // 분류 제목의 이동 핸들을 끌어 분류 전체의 순서를 바꿉니다.
+ root.querySelectorAll('[data-group-shift]').forEach(btn=>btn.onclick=()=>{
+  const [from,step]=btn.dataset.groupShift.split(':').map(Number);
+  const to=from+step;if(to<0||to>=shortcutGroups.length)return;
+  [shortcutGroups[from],shortcutGroups[to]]=[shortcutGroups[to],shortcutGroups[from]];
+  saveShortcuts();renderShortcuts();
+ });
+ let groupDragging=null;
+ root.querySelectorAll('[data-group-drag]').forEach(handle=>{
+  handle.addEventListener('dragstart',e=>{
+   e.stopPropagation();groupDragging=Number(handle.dataset.groupDrag);
+   e.dataTransfer.effectAllowed='move';
+   e.dataTransfer.setData('text/plain','group:'+groupDragging);
+   handle.closest('.shortcut-group').classList.add('shortcut-group-dragging');
+  });
+  handle.addEventListener('dragend',()=>{
+   groupDragging=null;
+   root.querySelectorAll('.shortcut-group-dragging,.shortcut-group-drop-target').forEach(el=>el.classList.remove('shortcut-group-dragging','shortcut-group-drop-target'));
+  });
+ });
+ root.querySelectorAll('[data-group-drop]').forEach(section=>{
+  section.addEventListener('dragover',e=>{
+   if(groupDragging===null)return;
+   e.preventDefault();e.dataTransfer.dropEffect='move';
+   root.querySelectorAll('.shortcut-group-drop-target').forEach(el=>el.classList.remove('shortcut-group-drop-target'));
+   section.classList.add('shortcut-group-drop-target');
+  });
+  section.addEventListener('drop',e=>{
+   if(groupDragging===null)return;
+   e.preventDefault();e.stopPropagation();
+   const from=groupDragging,to=Number(section.dataset.groupDrop);
+   groupDragging=null;
+   if(from!==to){
+    const moved=shortcutGroups.splice(from,1)[0];
+    shortcutGroups.splice(to,0,moved);
+    saveShortcuts();
+   }
+   renderShortcuts();
+  });
+ });
  root.querySelectorAll('[data-link-move]').forEach(b=>b.onclick=()=>{
   const [gi,ii,step]=b.dataset.linkMove.split(':').map(Number);
   const items=shortcutGroups[gi]?.items;if(!items)return;
@@ -3368,7 +3414,7 @@ function renderShortcuts(){
  let dragging=null;
  root.querySelectorAll('[data-shortcut-drag]').forEach(el=>{
   el.addEventListener('dragstart',e=>{
-   dragging=el.dataset.shortcutDrag.split(':').map(Number);
+   e.stopPropagation();dragging=el.dataset.shortcutDrag.split(':').map(Number);
    e.dataTransfer.effectAllowed='move';
    e.dataTransfer.setData('text/plain',el.dataset.shortcutDrag);
    el.classList.add('shortcut-dragging');
