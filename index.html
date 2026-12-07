@@ -2589,6 +2589,7 @@ a.shortcut-link:hover{background:var(--shortcut-button-bg,#d6e8f2)!important;fil
               <button type="button" data-scratch-format="bold" title="굵게 (Ctrl+B)"><b>굵게</b></button>
               <button type="button" data-scratch-format="underline" title="밑줄 (Ctrl+U)"><u>밑줄</u></button>
               <button type="button" data-scratch-format="italic" title="기울임 (Ctrl+I)"><i>기울임</i></button>
+              <button type="button" data-scratch-format="strikeThrough" title="선택한 글자 취소선"><s>취소선</s></button>
               <button type="button" data-scratch-format="insertUnorderedList" title="글머리 기호">• 목록</button>
               <button type="button" data-scratch-format="removeFormat" title="선택한 글자의 서식 지우기">서식 지우기</button>
             </div>
@@ -3789,7 +3790,7 @@ async function moveScratchToFolder(id){
 const SCRATCH_RICH_PREFIX='[[RICH_HTML_V1]]';
 function sanitizeScratchHtml(html){
   const template=document.createElement('template');template.innerHTML=html;
-  const allowed=new Set(['B','STRONG','U','I','EM','BR','DIV','P','UL','OL','LI']);
+  const allowed=new Set(['B','STRONG','U','I','EM','S','STRIKE','DEL','BR','DIV','P','UL','OL','LI']);
   function clean(node){
     for(const child of [...node.childNodes]){
       if(child.nodeType===8){child.remove();continue;}
