@@ -2499,6 +2499,7 @@ a.shortcut-link:hover{background:var(--shortcut-button-bg,#d6e8f2)!important;fil
  min-height:365px!important;
 }
 </style>
+<style id="task-carry-v1271">.task-carry-btn,.task-carry-delete{flex:0 0 auto;border:0;background:#fff1db;color:#a36d2d;border-radius:6px;padding:2px 5px;cursor:pointer;font-weight:700;font-size:13px}.task-carry-delete{background:#f4f4f4;color:#888}.task-delayed{background:#fff9ee!important;border-radius:5px}.home-plan-task .task-carry-btn,.home-plan-task .task-carry-delete{padding:0 4px;font-size:12px}</style>
 </head>
 <body>
 <div class="app tab-app home-active">
@@ -2784,6 +2785,43 @@ function decodeStickyContent(raw){
     return {body:content.slice(newline+1),meta};
   }catch(e){return {body:content,meta:null};}
 }
+
+function decodeTaskCarry(raw){
+ const s=String(raw??'');const m=s.match(/^\[\[WD_CARRY_V1:([^\]]+)\]\]\n/);
+ if(!m)return {text:s,carry:null};
+ try{const v=JSON.parse(decodeURIComponent(m[1]));if(v&&['delayed','inherited'].includes(v.status))return {text:s.slice(m[0].length),carry:v};}catch(e){}
+ return {text:s,carry:null};
+}
+function encodeTaskCarry(text,carry){return carry?'[[WD_CARRY_V1:'+encodeURIComponent(JSON.stringify(carry))+']]\n'+text:text;}
+function nextTaskDate(k){const d=new Date(k+'T12:00:00');d.setDate(d.getDate()+1);return key(d)}
+async function carryTaskForward(id){
+ const entry=Object.entries(tasks).find(([k,list])=>list.some(t=>String(t.id)===String(id)));
+ if(!entry)return;
+ const [from,list]=entry,task=list.find(t=>String(t.id)===String(id));
+ if(task.done){alert('완료 체크를 먼저 해제해 주세요.');return;}
+ if(task.carry?.status==='delayed'){alert('이미 이어하기 처리된 할 일이에요.');return;}
+ const to=nextTaskDate(from),target=tasks[to]||[];
+ const duplicate=target.some(t=>t.carry?.status==='inherited'&&String(t.carry.sourceId)===String(id));
+ const day=new Date(to+'T12:00:00').getDay(),limit=(day===0||day===6)?2:10;
+ if(!duplicate&&target.length>=limit){alert('다음 날 할 일 등록 한도에 도달했어요.');return;}
+ let added=null;
+ try{
+  setSync('이월 중…','saving');
+  if(!duplicate){
+   const inherited={status:'inherited',sourceId:String(id),sourceDate:from};
+   const result=await apiPost({action:'add',type:'task',date:to,position:String(task.col??0),content:encodeTaskCarry(task.text,inherited),done:false,color:task.color||''});
+   added={id:result.id,text:task.text,done:false,col:task.col??0,color:task.color||'',carry:inherited};
+   (tasks[to]??=[]).push(added);
+  }
+  try{await apiPost({action:'update',id:task.id,content:encodeTaskCarry(task.text,{status:'delayed',nextDate:to})});}
+  catch(err){
+   if(added){try{await apiPost({action:'delete',id:added.id});tasks[to]=tasks[to].filter(t=>String(t.id)!==String(added.id));}catch(e){console.error('이월 롤백 실패',e);}}
+   throw err;
+  }
+  task.carry={status:'delayed',nextDate:to};renderWeek();refreshHomeIfActive();setSync('저장됨','ok');
+ }catch(err){console.error(err);setSync('이월 실패','error');alert('이월에 실패했습니다. 다시 시도해 주세요.');}
+}
+
 function rebuildState(rows){
   serverRows=Array.isArray(rows)?rows:[];
   events={}; tasks={}; notes={}; scratches=[]; stickies=[];
@@ -2795,7 +2833,8 @@ function rebuildState(rows){
     }else if(r.type==='task'){
       (tasks[dateKey]??=[]).push({
         id:r.id,
-        text:String(r.content??''),
+        text:decodeTaskCarry(r.content).text,
+        carry:decodeTaskCarry(r.content).carry,
         done:r.done===true || String(r.done).toLowerCase()==='true',
         col:Number(r.position)||0,
         color:String(r.color??r.colour??'')
@@ -3080,9 +3119,10 @@ function renderWeek(){
    let right=list.filter(t=>t.col===1);
    const colHtml=(items,col)=>`
      <div class="taskcol">
-       ${items.map(t=>`<div class="task ${t.done?'done':''}">
+       ${items.map(t=>`<div class="task ${t.done?'done':''} ${t.carry?.status==='delayed'?'task-delayed':''}">
          <input type="checkbox" data-id="${t.id}" ${t.done?'checked':''}>
-         <div class="txt ${t.color?'mark-'+t.color:''}" data-edit-task="${t.id}" data-date="${k}">${esc(t.text)}</div>
+         <div class="txt ${t.color?'mark-'+t.color:''}" data-edit-task="${t.id}" data-date="${k}">${esc(t.text)}${t.carry?.status==='delayed'?' ↪ 이어하기':t.carry?.status==='inherited'?' ↪ 전날 이월':''}</div>
+         ${!t.done&&t.carry?.status!=='delayed'?`<button type="button" class="task-carry-btn" data-carry="${t.id}" title="다음 날 이어하기">↪</button>`:''}
          <button class="x" data-del="${t.id}">×</button>
        </div>`).join('')}
        <div class="add">
@@ -3149,6 +3189,7 @@ function renderWeek(){
 
  document.querySelectorAll('.task input[type="checkbox"]').forEach(x=>x.onchange=()=>updateTask(x.dataset.id,x.checked));
  document.querySelectorAll('[data-del]').forEach(x=>x.onclick=()=>deleteTask(x.dataset.del));
+ document.querySelectorAll('[data-carry]').forEach(x=>x.onclick=()=>carryTaskForward(x.dataset.carry));
  document.querySelectorAll('[data-add]').forEach(x=>x.onkeydown=e=>{if(e.key==='Enter')addTask(x.dataset.add,x,+x.dataset.col)});
  document.querySelectorAll('[data-week-check]').forEach(el=>el.onchange=()=>setWeeklyScheduleChecked(el.dataset.date,el.dataset.weekCheck,el.checked));
  document.querySelectorAll('[data-week-event]').forEach(el=>el.onclick=e=>{
@@ -3281,9 +3322,11 @@ function renderHome(){
       <input type="checkbox" data-home-event-check="${esc(String(e.id))}" data-date="${k}" ${weeklyChecks[String(e.id)]?'checked':''} aria-label="일정 완료">
       <span class="home-item-text ${weeklyChecks[String(e.id)]?'home-done':''}" data-home-edit-event="${esc(String(e.id))}" data-date="${k}" title="일정 수정">${esc(e.text)}</span>
     </div>`).join(''):'<span class="home-plan-empty">일정 없음</span>';
-    const todos=ts.length?ts.map(t=>`<div class="home-plan-task">
+    const todos=ts.length?ts.map(t=>`<div class="home-plan-task ${t.carry?.status==='delayed'?'task-delayed':''}">
       <input type="checkbox" data-home-task-check="${esc(String(t.id))}" ${t.done?'checked':''} aria-label="할 일 완료">
-      <span class="home-item-text ${t.done?'home-done':''}" data-home-edit-task="${esc(String(t.id))}" data-date="${k}" title="할 일 수정">${esc(t.text)}</span>
+      <span class="home-item-text ${t.done?'home-done':''}" data-home-edit-task="${esc(String(t.id))}" data-date="${k}" title="할 일 수정">${esc(t.text)}${t.carry?.status==='delayed'?' ↪ 이어하기':t.carry?.status==='inherited'?' ↪ 전날 이월':''}</span>
+      ${!t.done&&t.carry?.status!=='delayed'?`<button type="button" class="task-carry-btn" data-home-carry="${esc(String(t.id))}" title="다음 날 이어하기">↪</button>`:''}
+      ${t.carry?.status==='inherited'?`<button type="button" class="task-carry-delete" data-home-carry-delete="${esc(String(t.id))}" title="이월된 항목만 삭제">×</button>`:''}
     </div>`).join(''):'<span class="home-plan-empty">할 일 없음</span>';
     return `<div class="home-plan-day ${today?'is-today':''}">
       <span class="home-plan-date">${['월','화','수','목','금'][i]} <strong>${d.getDate()}</strong></span>
@@ -3340,6 +3383,8 @@ function renderHome(){
   root.querySelectorAll('[data-home-go]').forEach(btn=>btn.onclick=()=>showView(btn.dataset.homeGo));
   root.querySelectorAll('[data-home-event-check]').forEach(x=>x.onchange=()=>setWeeklyScheduleChecked(x.dataset.date,x.dataset.homeEventCheck,x.checked));
   root.querySelectorAll('[data-home-task-check]').forEach(x=>x.onchange=()=>updateTask(x.dataset.homeTaskCheck,x.checked));
+  root.querySelectorAll('[data-home-carry]').forEach(x=>x.onclick=()=>carryTaskForward(x.dataset.homeCarry));
+  root.querySelectorAll('[data-home-carry-delete]').forEach(x=>x.onclick=()=>{if(confirm('이 날짜에 이월된 할 일만 삭제할까요? 이전 날짜의 기록은 유지됩니다.'))deleteTask(x.dataset.homeCarryDelete);});
   root.querySelectorAll('[data-home-edit-event]').forEach(x=>x.onclick=()=>{
     const item=(events[x.dataset.date]||[]).find(t=>String(t.id)===x.dataset.homeEditEvent);
     if(item)openEdit('event',x.dataset.date,item);
@@ -3998,7 +4043,8 @@ $('#editSave').onclick=async()=>{
  if(!v)return;
  try{
    setSync('저장 중…','saving');
-   await apiPost({action:'update',id:editState.id,content:v,color:editState.color});
+   const oldTask=editState.type==='task'?(tasks[editState.key]||[]).find(x=>String(x.id)===String(editState.id)):null;
+   await apiPost({action:'update',id:editState.id,content:oldTask?encodeTaskCarry(v,oldTask.carry):v,color:editState.color});
    const bucket=editState.type==='event'?events:tasks;
    const item=(bucket[editState.key]||[]).find(x=>String(x.id)===String(editState.id));
    if(item){item.text=v;item.color=editState.color}
