@@ -2815,18 +2815,66 @@ function decodeTaskCarry(raw){
 }
 function encodeTaskCarry(text,carry){return carry?'[[WD_CARRY_V1:'+encodeURIComponent(JSON.stringify(carry))+']]\n'+text:text;}
 function nextTaskDate(k){const d=new Date(k+'T12:00:00');d.setDate(d.getDate()+1);return key(d)}
+const carryTaskBusy=new Set();
 async function carryTaskForward(id){
- const entry=Object.entries(tasks).find(([k,list])=>list.some(t=>String(t.id)===String(id)));
+ const sid=String(id);
+ if(carryTaskBusy.has(sid))return;
+ const entry=Object.entries(tasks).find(([k,list])=>list.some(t=>String(t.id)===sid));
  if(!entry)return;
- const task=entry[1].find(t=>String(t.id)===String(id));
- const old=task.carry||null;
- const carry=old?.status==='delayed'?null:{status:'delayed'};
+ const [from,list]=entry,task=list.find(t=>String(t.id)===sid);
+ if(task.done){alert('완료된 할 일은 체크를 해제한 뒤 이어하기를 선택해 주세요.');return;}
+ const to=nextTaskDate(from);
+ const linked=(tasks[to]||[]).find(t=>t.carry?.status==='inherited'&&String(t.carry.sourceId)===sid&&t.carry.sourceDate===from);
+ const turningOff=task.carry?.status==='delayed';
+ const oldCarry=task.carry||null;
+ if(!turningOff){
+  const day=new Date(to+'T12:00:00').getDay();
+  const max=(day===0||day===6)?2:10;
+  if(!linked&&(tasks[to]||[]).length>=max){
+   alert('다음 날 할 일 등록 한도에 도달했어요. 다음 날 목록을 정리한 뒤 다시 시도해 주세요.');return;
+  }
+ }
+ carryTaskBusy.add(sid);
  try{
   setSync('저장 중…','saving');
-  await apiPost({action:'update',id:task.id,content:encodeTaskCarry(task.text,carry)});
-  task.carry=carry;
+  if(turningOff){
+   // 원본 상태부터 해제하고, 실제 연결된 이월 항목만 삭제한다.
+   await apiPost({action:'update',id:task.id,content:encodeTaskCarry(task.text,null)});
+   task.carry=null;
+   if(linked){
+    try{
+     await apiPost({action:'delete',id:linked.id});
+     tasks[to]=(tasks[to]||[]).filter(t=>String(t.id)!==String(linked.id));
+    }catch(err){
+     // 연결 항목 삭제 실패 시 원본도 되돌려 일관성을 유지한다.
+     try{await apiPost({action:'update',id:task.id,content:encodeTaskCarry(task.text,oldCarry)});task.carry=oldCarry;}catch(rollback){console.error('이어하기 복구 실패',rollback);}
+     throw err;
+    }
+   }
+  }else{
+   let created=null;
+   if(!linked){
+    const inherited={status:'inherited',sourceId:sid,sourceDate:from};
+    const result=await apiPost({action:'add',type:'task',date:to,position:String(task.col??0),content:encodeTaskCarry(task.text,inherited),done:false,color:task.color||''});
+    created={id:result.id,text:task.text,done:false,col:task.col??0,color:task.color||'',carry:inherited};
+    (tasks[to]??=[]).push(created);
+   }
+   const delayed={status:'delayed',nextDate:to};
+   try{await apiPost({action:'update',id:task.id,content:encodeTaskCarry(task.text,delayed)});}
+   catch(err){
+    if(created){
+     try{await apiPost({action:'delete',id:created.id});tasks[to]=(tasks[to]||[]).filter(t=>String(t.id)!==String(created.id));}
+     catch(rollback){console.error('이월 항목 복구 실패',rollback);}
+    }
+    throw err;
+   }
+   task.carry=delayed;
+  }
   renderWeek();refreshHomeIfActive();setSync('저장됨','ok');
- }catch(err){console.error(err);setSync('저장 실패','error');alert('이어하기 상태를 저장하지 못했습니다.');}
+ }catch(err){
+  console.error(err);renderWeek();refreshHomeIfActive();setSync('저장 실패','error');
+  alert('이어하기 변경 중 오류가 발생했어요. 새로고침 후 상태를 확인해 주세요.');
+ }finally{carryTaskBusy.delete(sid);}
 }
 
 function rebuildState(rows){
