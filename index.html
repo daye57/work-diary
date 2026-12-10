@@ -2519,6 +2519,12 @@ a.shortcut-link:hover{background:var(--shortcut-button-bg,#d6e8f2)!important;fil
 .scratch-toolbar .scratch-text-colors button{width:21px;height:21px;min-width:21px;padding:0;border-radius:50%;border:2px solid #fff;background:var(--swatch);box-shadow:0 0 0 1px #bfc5ce;cursor:pointer}
 .scratch-toolbar .scratch-text-colors button:hover{transform:scale(1.12);box-shadow:0 0 0 2px #7f96b6}
 </style>
+<style id="week-task-drag-v1274">
+.taskcol .task{grid-template-columns:15px 18px minmax(0,1fr) 25px 20px!important}
+.task-drag-handle{cursor:grab;touch-action:none;background:transparent;border:0;padding:0;color:#8995a7;font-size:17px;line-height:1;align-self:center}
+.task-drag-handle:active{cursor:grabbing}
+.task-drag-over{outline:2px dashed #6c91c8;outline-offset:-2px;background:rgba(108,145,200,.10)}
+</style>
 </head>
 <body>
 <div class="app tab-app home-active">
@@ -2891,7 +2897,8 @@ function rebuildState(rows){
         text:decodeTaskCarry(r.content).text,
         carry:decodeTaskCarry(r.content).carry,
         done:r.done===true || String(r.done).toLowerCase()==='true',
-        col:Number(r.position)||0,
+        col:parseInt(String(r.position),10)||0,
+        rank:String(r.position).includes(':')?Number(String(r.position).split(':')[1])||0:0,
         color:String(r.color??r.colour??'')
       });
     }else if(r.type==='note'){
@@ -2915,6 +2922,7 @@ function rebuildState(rows){
       });
     }
   });
+  Object.values(tasks).forEach(list=>list.sort((a,b)=>(a.rank||0)-(b.rank||0)));
 }
 
 async function loadFromServer(){
@@ -3175,6 +3183,7 @@ function renderWeek(){
    const colHtml=(items,col)=>`
      <div class="taskcol">
        ${items.map(t=>`<div class="task ${t.done?'done':''} ${t.carry?.status==='delayed'?'task-delayed':''}">
+         <button type="button" class="task-drag-handle" draggable="true" data-drag-task="${esc(String(t.id))}" data-drag-date="${k}" data-drag-col="${col}" aria-label="할 일 순서 드래그" title="잡고 끌어서 순서 변경">⠿</button>
          <input type="checkbox" data-id="${t.id}" ${t.done?'checked':''}>
          <div class="txt ${t.color?'mark-'+t.color:''}" data-edit-task="${t.id}" data-date="${k}">${esc(t.text)}${t.carry?.status==='delayed'?' ↪ 이어하기':t.carry?.status==='inherited'?' ↪ 전날 이월':''}</div>
          ${!t.done?`<button type="button" class="task-carry-btn ${t.carry?.status==='delayed'?'is-on':''}" data-carry="${t.id}" title="이어하기 표시 켜기/끄기" aria-pressed="${t.carry?.status==='delayed'}">↪</button>`:''}
@@ -3242,6 +3251,29 @@ function renderWeek(){
    });
  }
 
+ document.querySelectorAll('[data-drag-task]').forEach(handle=>{
+   handle.addEventListener('dragstart',e=>{
+     e.dataTransfer.setData('text/plain',handle.dataset.dragTask);
+     e.dataTransfer.effectAllowed='move';
+     window._taskDrag={id:handle.dataset.dragTask,date:handle.dataset.dragDate,col:Number(handle.dataset.dragCol)};
+   });
+   handle.addEventListener('dragend',()=>{window._taskDrag=null;document.querySelectorAll('.task-drag-over').forEach(el=>el.classList.remove('task-drag-over'));});
+ });
+ document.querySelectorAll('.taskcol .task').forEach(el=>{
+   el.addEventListener('dragover',e=>{
+     const source=window._taskDrag, target=el.querySelector('[data-drag-task]');
+     if(!source||!target||source.date!==target.dataset.dragDate||source.col!==Number(target.dataset.dragCol))return;
+     e.preventDefault();e.dataTransfer.dropEffect='move';el.classList.add('task-drag-over');
+   });
+   el.addEventListener('dragleave',()=>el.classList.remove('task-drag-over'));
+   el.addEventListener('drop',e=>{
+     e.preventDefault();el.classList.remove('task-drag-over');
+     const source=window._taskDrag,target=el.querySelector('[data-drag-task]');
+     if(source&&target&&source.date===target.dataset.dragDate&&source.col===Number(target.dataset.dragCol))
+       reorderWeekTask(source.date,source.col,source.id,target.dataset.dragTask);
+     window._taskDrag=null;
+   });
+ });
  document.querySelectorAll('.task input[type="checkbox"]').forEach(x=>x.onchange=()=>updateTask(x.dataset.id,x.checked));
  document.querySelectorAll('[data-del]').forEach(x=>x.onclick=()=>deleteTask(x.dataset.del));
  document.querySelectorAll('[data-carry]').forEach(x=>x.onclick=()=>carryTaskForward(x.dataset.carry));
@@ -3282,6 +3314,28 @@ function renderWeek(){
  });
 }
 
+let taskReorderSaving=false;
+async function reorderWeekTask(date,col,sourceId,targetId){
+ if(taskReorderSaving||String(sourceId)===String(targetId))return;
+ const list=tasks[date]||[], before=[...list];
+ const group=list.filter(t=>(t.col||0)===col);
+ const from=group.findIndex(t=>String(t.id)===String(sourceId));
+ const to=group.findIndex(t=>String(t.id)===String(targetId));
+ if(from<0||to<0)return;
+ const [moved]=group.splice(from,1);group.splice(to,0,moved);
+ const other=list.filter(t=>(t.col||0)!==col);
+ tasks[date]=col===0?[...group,...other]:[...other,...group];
+ const changes=group.map((t,i)=>({task:t,oldRank:t.rank||0,rank:(i+1)*100}));
+ changes.forEach(x=>x.task.rank=x.rank);
+ taskReorderSaving=true;renderWeek();refreshHomeIfActive();setSync('순서 저장 중…','saving');
+ try{
+   for(const x of changes)await apiPost({action:'update',id:x.task.id,position:col+':'+x.rank});
+   setSync('순서 저장됨','ok');
+ }catch(e){
+   console.error(e);tasks[date]=before;changes.forEach(x=>x.task.rank=x.oldRank);
+   renderWeek();refreshHomeIfActive();setSync('순서 저장 실패','error');alert('순서를 저장하지 못했어요. 다시 시도해 주세요.');
+ }finally{taskReorderSaving=false;}
+}
 async function addTask(k,input,col){
   const v=input.value.trim();
   if(!v)return;
@@ -3305,7 +3359,7 @@ async function addTask(k,input,col){
       action:'add',
       type:'task',
       date:k,
-      position:String(col),
+      position:String(col)+':'+((Math.max(0,...(tasks[k]||[]).filter(t=>(t.col||0)===col).map(t=>t.rank||0)))+100),
       content:v,
       done:false,
       color
@@ -3314,7 +3368,8 @@ async function addTask(k,input,col){
       id:r.id,
       text:v,
       done:false,
-      position:String(col),
+      col,
+      rank:Math.max(0,...(tasks[k]||[]).filter(t=>(t.col||0)===col).map(t=>t.rank||0))+100,
       color
     });
     input.value='';
