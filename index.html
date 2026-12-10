@@ -2570,6 +2570,12 @@ a.shortcut-link:hover{background:var(--shortcut-button-bg,#d6e8f2)!important;fil
 #week > .wday:nth-child(7) .tasks{min-height:25px!important}
 </style>
 <style id="week-count-diagnostic-v1277">#week .week-task-count{font-size:10px;color:#788293;margin-left:8px;font-weight:normal;white-space:nowrap}</style>
+<style id="weekly-visible-task-reset-v1278">
+/* Keep the TODO scroll viewport below the schedule and expose its first row. */
+#week > .wday .tasks{display:block!important;position:relative!important;flex:1 1 auto!important;min-height:100px!important;height:auto!important;overflow-y:auto!important;overflow-x:hidden!important;scroll-behavior:auto!important}
+#week > .wday .tasks>.taskcol{position:relative!important;display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;min-height:0!important;height:auto!important;transform:none!important;overflow:visible!important}
+#week > .wday .tasks>.taskcol>.task{position:relative!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;transform:none!important;flex-shrink:0!important}
+</style>
 </head>
 <body>
 <div class="app tab-app home-active">
@@ -3276,22 +3282,8 @@ function renderWeek(){
    </div>
  </div>`;
  $('#week').innerHTML=html;
- // Temporary diagnostics: distinguish missing DOM nodes from hidden/clipped rows.
- document.querySelectorAll('#week > .wday').forEach((day,index)=>{
-   const list=tasks[key(new Date(weekStart.getFullYear(),weekStart.getMonth(),weekStart.getDate()+index,12))]||[];
-   const rows=[...day.querySelectorAll('.taskcol > .task')];
-   const target=day.querySelector('.week-task-count');
-   if(!target)return;
-   const container=day.querySelector('.tasks');
-   const visible=rows.filter(row=>{
-     const r=row.getBoundingClientRect(),s=getComputedStyle(row);
-     return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden';
-   }).length;
-   target.textContent='할 일 '+list.length+'개 · 화면 '+rows.length+'개 · 크기 '+visible+'개';
-   if(container&&list.length&&rows.length){
-     target.title='영역 높이 '+Math.round(container.getBoundingClientRect().height)+'px / 내용 높이 '+container.scrollHeight+'px';
-   }
- });
+ // Ensure weekly task lists start at the first item after each render.
+ document.querySelectorAll('#week > .wday .tasks').forEach(el=>{el.scrollTop=0;});
 
  const weekEditor=document.querySelector('[data-week-memo]');
  const strikeBtn=document.querySelector('.week-strike-btn');
