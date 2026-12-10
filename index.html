@@ -2569,6 +2569,7 @@ a.shortcut-link:hover{background:var(--shortcut-button-bg,#d6e8f2)!important;fil
 #week > .wday:nth-child(6) .tasks,
 #week > .wday:nth-child(7) .tasks{min-height:25px!important}
 </style>
+<style id="week-count-diagnostic-v1277">#week .week-task-count{font-size:10px;color:#788293;margin-left:8px;font-weight:normal;white-space:nowrap}</style>
 </head>
 <body>
 <div class="app tab-app home-active">
@@ -3262,7 +3263,7 @@ function renderWeek(){
        : '<div class="week-event-empty">등록된 일정 없음</div>'}
    </div>`;
    html+=`<div class="wday">
-     <div class="wlabel ${k==key(selected)?'active':''} ${i===5?'sat':''} ${i===6?'sun':''} ${holidays[k]?'holiday':''}"><span class="wname">${names[i]}</span><span class="wdate">${d.getDate()}</span></div>
+     <div class="wlabel ${k==key(selected)?'active':''} ${i===5?'sat':''} ${i===6?'sun':''} ${holidays[k]?'holiday':''}"><span class="wname">${names[i]}</span><span class="wdate">${d.getDate()}</span><span class="week-task-count" title="해당 날짜의 불러온 할 일 수">할 일 ${list.length}개</span></div>
      ${eventHtml}
      <div class="tasks">${colHtml(left,0)}</div>
    </div>`;
