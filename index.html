@@ -2941,7 +2941,7 @@ function rebuildState(rows){
         text:decodeTaskCarry(r.content).text,
         carry:decodeTaskCarry(r.content).carry,
         done:r.done===true || String(r.done).toLowerCase()==='true',
-        col:parseInt(String(r.position),10)||0,
+        col:([0,1].includes(parseInt(String(r.position),10))?parseInt(String(r.position),10):0),
         rank:String(r.position).includes(':')?Number(String(r.position).split(':')[1])||0:0,
         color:String(r.color??r.colour??'')
       });
@@ -3222,8 +3222,9 @@ function renderWeek(){
  for(let i=0;i<7;i++){
    let d=new Date(weekStart);d.setDate(d.getDate()+i);
    let k=key(d), list=tasks[k]||[];
-   let left=list.filter(t=>(t.col??0)===0);
-   let right=list.filter(t=>t.col===1);
+   // Weekly view has a single TODO lane; never hide tasks with legacy or unusual position values.
+   let left=list;
+   let right=[];
    const colHtml=(items,col)=>`
      <div class="taskcol">
        ${items.map(t=>`<div class="task ${t.done?'done':''} ${t.carry?.status==='delayed'?'task-delayed':''}">
@@ -3263,7 +3264,7 @@ function renderWeek(){
    html+=`<div class="wday">
      <div class="wlabel ${k==key(selected)?'active':''} ${i===5?'sat':''} ${i===6?'sun':''} ${holidays[k]?'holiday':''}"><span class="wname">${names[i]}</span><span class="wdate">${d.getDate()}</span></div>
      ${eventHtml}
-     <div class="tasks">${colHtml(left,0)}${colHtml(right,1)}</div>
+     <div class="tasks">${colHtml(left,0)}</div>
    </div>`;
  }
  let wk=key(weekStart);
@@ -3376,14 +3377,14 @@ async function flushTaskOrder(q){
  if(q.saving||q.savedRevision===q.revision)return;
  q.saving=true;
  const revision=q.revision;
- const group=(tasks[q.date]||[]).filter(t=>(t.col||0)===q.col);
+ const group=(tasks[q.date]||[]);
  // Snapshot IDs and order before awaiting network calls.
  const snapshot=group.map((t,i)=>({id:t.id,rank:(i+1)*100}));
  setSync('순서 저장 중…','saving');
  let failed=false;
  try{
    for(const item of snapshot){
-     await apiPost({action:'update',id:item.id,position:q.col+':'+item.rank});
+     await apiPost({action:'update',id:item.id,position:'0:'+item.rank});
    }
    q.savedRevision=revision;
  }catch(err){
@@ -3403,14 +3404,13 @@ async function flushTaskOrder(q){
 function reorderWeekTask(date,col,sourceId,targetId){
  if(String(sourceId)===String(targetId))return;
  const list=tasks[date]||[];
- const group=list.filter(t=>(t.col||0)===col);
+ const group=[...list];
  const from=group.findIndex(t=>String(t.id)===String(sourceId));
  const to=group.findIndex(t=>String(t.id)===String(targetId));
  if(from<0||to<0)return;
  const [moved]=group.splice(from,1);
  group.splice(to,0,moved);
- const other=list.filter(t=>(t.col||0)!==col);
- tasks[date]=col===0?[...group,...other]:[...other,...group];
+ tasks[date]=group;
  group.forEach((t,i)=>{t.rank=(i+1)*100;});
  renderWeek();refreshHomeIfActive();
  scheduleTaskOrderSave(date,col);
