@@ -3328,27 +3328,62 @@ function renderWeek(){
  });
 }
 
-let taskReorderSaving=false;
-async function reorderWeekTask(date,col,sourceId,targetId){
- if(taskReorderSaving||String(sourceId)===String(targetId))return;
- const list=tasks[date]||[], before=[...list];
+// Each day/column has its own debounced, serialized save queue.
+const taskOrderQueues=new Map();
+function taskOrderQueue(date,col){
+ const k=date+'|'+col;
+ if(!taskOrderQueues.has(k))taskOrderQueues.set(k,{date,col,timer:null,saving:false,revision:0,savedRevision:0});
+ return taskOrderQueues.get(k);
+}
+function scheduleTaskOrderSave(date,col){
+ const q=taskOrderQueue(date,col);
+ q.revision++;
+ clearTimeout(q.timer);
+ setSync('순서 저장 대기 중…','saving');
+ q.timer=setTimeout(()=>{q.timer=null;flushTaskOrder(q);},1000);
+}
+async function flushTaskOrder(q){
+ if(q.saving||q.savedRevision===q.revision)return;
+ q.saving=true;
+ const revision=q.revision;
+ const group=(tasks[q.date]||[]).filter(t=>(t.col||0)===q.col);
+ // Snapshot IDs and order before awaiting network calls.
+ const snapshot=group.map((t,i)=>({id:t.id,rank:(i+1)*100}));
+ setSync('순서 저장 중…','saving');
+ let failed=false;
+ try{
+   for(const item of snapshot){
+     await apiPost({action:'update',id:item.id,position:q.col+':'+item.rank});
+   }
+   q.savedRevision=revision;
+ }catch(err){
+   failed=true;console.error('할 일 순서 저장 실패',err);
+   setSync('순서 저장 실패 · 다시 이동하면 재시도','error');
+ }finally{
+   q.saving=false;
+   if(q.revision!==revision){
+     // An in-flight older save must finish before the latest snapshot is sent.
+     clearTimeout(q.timer);
+     q.timer=setTimeout(()=>{q.timer=null;flushTaskOrder(q);},failed?1000:0);
+   }else if(!failed){
+     setSync('순서 저장됨','ok');
+   }
+ }
+}
+function reorderWeekTask(date,col,sourceId,targetId){
+ if(String(sourceId)===String(targetId))return;
+ const list=tasks[date]||[];
  const group=list.filter(t=>(t.col||0)===col);
  const from=group.findIndex(t=>String(t.id)===String(sourceId));
  const to=group.findIndex(t=>String(t.id)===String(targetId));
  if(from<0||to<0)return;
- const [moved]=group.splice(from,1);group.splice(to,0,moved);
+ const [moved]=group.splice(from,1);
+ group.splice(to,0,moved);
  const other=list.filter(t=>(t.col||0)!==col);
  tasks[date]=col===0?[...group,...other]:[...other,...group];
- const changes=group.map((t,i)=>({task:t,oldRank:t.rank||0,rank:(i+1)*100}));
- changes.forEach(x=>x.task.rank=x.rank);
- taskReorderSaving=true;renderWeek();refreshHomeIfActive();setSync('순서 저장 중…','saving');
- try{
-   for(const x of changes)await apiPost({action:'update',id:x.task.id,position:col+':'+x.rank});
-   setSync('순서 저장됨','ok');
- }catch(e){
-   console.error(e);tasks[date]=before;changes.forEach(x=>x.task.rank=x.oldRank);
-   renderWeek();refreshHomeIfActive();setSync('순서 저장 실패','error');alert('순서를 저장하지 못했어요. 다시 시도해 주세요.');
- }finally{taskReorderSaving=false;}
+ group.forEach((t,i)=>{t.rank=(i+1)*100;});
+ renderWeek();refreshHomeIfActive();
+ scheduleTaskOrderSave(date,col);
 }
 async function addTask(k,input,col){
   const v=input.value.trim();
