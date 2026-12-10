@@ -3276,6 +3276,22 @@ function renderWeek(){
    </div>
  </div>`;
  $('#week').innerHTML=html;
+ // Temporary diagnostics: distinguish missing DOM nodes from hidden/clipped rows.
+ document.querySelectorAll('#week > .wday').forEach((day,index)=>{
+   const list=tasks[key(new Date(weekStart.getFullYear(),weekStart.getMonth(),weekStart.getDate()+index,12))]||[];
+   const rows=[...day.querySelectorAll('.taskcol > .task')];
+   const target=day.querySelector('.week-task-count');
+   if(!target)return;
+   const container=day.querySelector('.tasks');
+   const visible=rows.filter(row=>{
+     const r=row.getBoundingClientRect(),s=getComputedStyle(row);
+     return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden';
+   }).length;
+   target.textContent='할 일 '+list.length+'개 · 화면 '+rows.length+'개 · 크기 '+visible+'개';
+   if(container&&list.length&&rows.length){
+     target.title='영역 높이 '+Math.round(container.getBoundingClientRect().height)+'px / 내용 높이 '+container.scrollHeight+'px';
+   }
+ });
 
  const weekEditor=document.querySelector('[data-week-memo]');
  const strikeBtn=document.querySelector('.week-strike-btn');
