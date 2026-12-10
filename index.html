@@ -2520,7 +2520,12 @@ a.shortcut-link:hover{background:var(--shortcut-button-bg,#d6e8f2)!important;fil
 .scratch-toolbar .scratch-text-colors button:hover{transform:scale(1.12);box-shadow:0 0 0 2px #7f96b6}
 </style>
 <style id="week-task-drag-v1274">
-.taskcol .task{grid-template-columns:15px 18px minmax(0,1fr) 25px 20px!important}
+.taskcol .task{display:grid!important;grid-template-columns:14px 16px minmax(0,1fr) 22px 18px!important;gap:4px!important;align-items:center!important}
+#week .taskcol .task .task-drag-handle{grid-column:1!important;grid-row:1!important;min-width:0}
+#week .taskcol .task input[type="checkbox"]{grid-column:2!important;grid-row:1!important;margin:0!important}
+#week .taskcol .task .txt{grid-column:3!important;grid-row:1!important;min-width:0!important;overflow-wrap:break-word!important;word-break:normal!important}
+#week .taskcol .task .task-carry-btn{grid-column:4!important;grid-row:1!important}
+#week .taskcol .task .x{grid-column:5!important;grid-row:1!important}
 .task-drag-handle{cursor:grab;touch-action:none;background:transparent;border:0;padding:0;color:#8995a7;font-size:17px;line-height:1;align-self:center}
 .task-drag-handle:active{cursor:grabbing}
 .task-drag-over{outline:2px dashed #6c91c8;outline-offset:-2px;background:rgba(108,145,200,.10)}
