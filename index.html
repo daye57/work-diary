@@ -2539,6 +2539,36 @@ a.shortcut-link:hover{background:var(--shortcut-button-bg,#d6e8f2)!important;fil
 #week .taskcol .task .task-carry-btn{flex:0 0 22px!important;width:22px!important;order:3!important}
 #week .taskcol .task .x{flex:0 0 18px!important;width:18px!important;order:4!important}
 </style>
+<style id="week-task-visibility-v1276">
+/* Keep every day's saved TODOs accessible after drag-reorder rendering. */
+#week > .wday .tasks{
+  display:block!important;
+  flex:1 1 auto!important;
+  min-height:75px!important;
+  max-height:none!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  scrollbar-width:thin;
+  position:relative!important;
+}
+#week > .wday .taskcol{
+  display:flex!important;
+  flex-direction:column!important;
+  flex:0 0 auto!important;
+  min-height:min-content!important;
+  height:auto!important;
+  overflow:visible!important;
+}
+#week > .wday .taskcol .task{
+  flex:0 0 auto!important;
+  height:auto!important;
+  min-height:26px!important;
+  visibility:visible!important;
+  opacity:1!important;
+}
+#week > .wday:nth-child(6) .tasks,
+#week > .wday:nth-child(7) .tasks{min-height:25px!important}
+</style>
 </head>
 <body>
 <div class="app tab-app home-active">
