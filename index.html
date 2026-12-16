@@ -2686,9 +2686,10 @@ a.shortcut-link:hover{background:var(--shortcut-button-bg,#d6e8f2)!important;fil
 
     <section class="view-panel" id="shortcutsView">
       <div class="shortcut-page">
-        <div class="shortcut-head"><div><h2>업무 바로가기</h2><p>자주 사용하는 업무 사이트를 한곳에서 관리해요.</p></div><div class="shortcut-actions"><button type="button" id="shortcutAddGroup">+ 분류 추가</button><button type="button" id="shortcutAdd">+ 사이트 추가</button><button type="button" id="shortcutEditToggle">편집</button></div></div>
+        <div class="shortcut-head"><div><h2>업무 바로가기</h2><p>자주 사용하는 업무 사이트를 한곳에서 관리해요.</p></div><div class="shortcut-actions"><button type="button" id="shortcutSyncPush">동기화 시작</button><button type="button" id="shortcutSyncPull">불러오기</button><button type="button" id="shortcutAddGroup">+ 분류 추가</button><button type="button" id="shortcutAdd">+ 사이트 추가</button><button type="button" id="shortcutEditToggle">편집</button></div></div>
+        <p id="shortcutSyncStatus" class="shortcut-help" role="status" style="margin:-12px 0 14px">바로가기 동기화 확인 중…</p>
         <div id="shortcutGroups"></div>
-        <p class="shortcut-help">사이트는 새 탭으로 열립니다. 주소와 분류는 이 브라우저에 저장되며, 다른 기기와 자동 동기화되지는 않습니다.</p>
+        <p class="shortcut-help">사이트는 새 탭으로 열립니다. Google Sheets 연결 후 바로가기를 기기 간 동기화할 수 있습니다.</p>
       </div>
     </section>
     <section class="view-panel" id="stickiesView">
@@ -2952,6 +2953,7 @@ function rebuildState(rows){
         color:String(r.color??r.colour??'')
       });
     }else if(r.type==='note'){
+      if(String(r.position)==='__WD_SHORTCUTS_SYNC_V1__')return;
       notes[`${dateKey}:${r.position}`]={id:r.id,text:String(r.content??'')};
     }else if(r.type==='sticker'){
       const rawTitle=String(r.position??'');
@@ -2985,6 +2987,7 @@ async function loadFromServer(){
       : (Array.isArray(response?.data) ? response.data
       : (Array.isArray(response?.rows) ? response.rows : []));
     rebuildState(rows);
+    acceptShortcutRemote(rows);
     setSync('Google Sheets 연결됨','ok');
     renderCal(); renderWeek(); renderHome();
   }catch(err){
@@ -3631,8 +3634,131 @@ const shortcutPalette=['#f28c55','#e6bd24','#58a7bb','#9c82d4','#69ae82','#e17c9
 function shortcutGroupColor(group,index){return /^#[0-9a-f]{6}$/i.test(group.color||'')?group.color:shortcutPalette[index%shortcutPalette.length];}
 function shortcutGroupName(group){return String(group.name||'').replace(/^[🧡💛❤️💚💙💜🤍🩷🩵🖤]+\s*/u,'').trim();}
 let shortcutEditing=false;
+// 바로가기는 기존 note API의 전용 위치에 한 건으로 저장합니다.
+// 최초에는 PC의 설정을 직접 선택하여 올립니다. 빈 기본값을 자동으로 올리지 않습니다.
+const SHORTCUT_META_KEY='workDiaryShortcutSyncV1';
+const SHORTCUT_BACKUP_KEY='workDiaryShortcutsBeforeSyncV1';
+const SHORTCUT_SYNC_POSITION='__WD_SHORTCUTS_SYNC_V1__';
+const SHORTCUT_SYNC_DATE='2000-01-01';
+let shortcutMeta={base:null,dirty:false};
+try{const m=JSON.parse(localStorage.getItem(SHORTCUT_META_KEY)||'null');if(m&&typeof m==='object')shortcutMeta={base:typeof m.base==='string'?m.base:null,dirty:m.dirty===true};}catch(e){}
+let shortcutRemoteKnown=false,shortcutRemote=null,shortcutBusy=false,shortcutTimer=null,shortcutConflict=false;
+function shortcutJSON(){return JSON.stringify(shortcutGroups);}
+function persistShortcutMeta(){try{localStorage.setItem(SHORTCUT_META_KEY,JSON.stringify(shortcutMeta));}catch(e){}}
+function parseShortcutContent(raw){
+ const p=JSON.parse(String(raw||''));
+ if(!p||p.version!==1||!Array.isArray(p.groups)||!p.groups.every(g=>g&&typeof g.name==='string'&&Array.isArray(g.items)&&g.items.every(i=>i&&typeof i.name==='string'&&typeof i.url==='string')))throw Error('바로가기 데이터 형식 오류');
+ return JSON.stringify(p.groups);
+}
+function getShortcutRemote(rows){
+ if(!Array.isArray(rows))throw Error('서버 응답 형식 오류');
+ const matches=rows.filter(r=>r.type==='note'&&String(r.position)===SHORTCUT_SYNC_POSITION);
+ if(matches.length>1)throw Error('바로가기 동기화 데이터가 중복되어 있습니다.');
+ if(!matches.length)return null;
+ if(matches[0].id==null||String(matches[0].id)==='')throw Error('동기화 ID 없음');
+ return {id:matches[0].id,json:parseShortcutContent(matches[0].content)};
+}
+function shortcutStatus(msg){
+ const el=document.getElementById('shortcutSyncStatus');if(el)el.textContent=msg;
+ const push=document.getElementById('shortcutSyncPush'),pull=document.getElementById('shortcutSyncPull');
+ if(push){push.textContent=shortcutConflict?'이 기기 설정 올리기':shortcutRemote?'지금 동기화':'동기화 시작';push.disabled=shortcutBusy;}
+ if(pull)pull.disabled=shortcutBusy||!shortcutRemote;
+}
+function shortcutBackup(){
+ try{if(!localStorage.getItem(SHORTCUT_BACKUP_KEY))localStorage.setItem(SHORTCUT_BACKUP_KEY,shortcutJSON());}catch(e){}
+}
+function applyShortcutRemote(remote){
+ shortcutBackup();
+ shortcutGroups=JSON.parse(remote.json);
+ localStorage.setItem(SHORTCUT_KEY,remote.json);
+ shortcutMeta={base:remote.json,dirty:false};persistShortcutMeta();
+ shortcutConflict=false;
+ renderShortcuts();
+}
+function acceptShortcutRemote(rows,forcePull=false){
+ try{
+  const remote=getShortcutRemote(rows);
+  shortcutRemoteKnown=true;shortcutRemote=remote;
+  if(!remote){shortcutConflict=false;shortcutStatus('아직 공유 설정이 없어요. 기존 설정이 있는 PC에서 동기화 시작을 눌러 주세요.');return;}
+  const local=shortcutJSON();
+  if(forcePull||local===remote.json){applyShortcutRemote(remote);shortcutStatus('Google Sheets 동기화됨');return;}
+  // 기존 다른 기기의 사용자 설정 또는 저장 대기 변경은 덮어쓰지 않습니다.
+  const hasLegacyChanges=shortcutMeta.base===null&&local!==JSON.stringify(shortcutDefaults);
+  if(shortcutMeta.dirty||hasLegacyChanges){
+   if(shortcutMeta.base===remote.json&&shortcutMeta.dirty){
+    shortcutConflict=false;shortcutStatus('바로가기 저장 대기 중…');scheduleShortcutSync();return;
+   }
+   shortcutConflict=true;shortcutStatus('기기별 설정이 다릅니다. 불러오기 또는 이 기기 설정 올리기를 선택해 주세요.');return;
+  }
+  applyShortcutRemote(remote);shortcutStatus('Google Sheets 동기화됨');
+ }catch(err){shortcutRemoteKnown=false;shortcutStatus('바로가기 동기화 확인 실패. 기존 기기 설정은 유지됩니다.');console.error(err);}
+}
+async function fetchShortcutRows(){
+ const res=await fetch(API_URL,{method:'GET',redirect:'follow',cache:'no-store'});
+ if(!res.ok)throw Error('GET '+res.status);
+ const data=await res.json();
+ if(Array.isArray(data))return data;
+ if(Array.isArray(data?.data))return data.data;
+ if(Array.isArray(data?.rows))return data.rows;
+ throw Error('서버 응답 형식 오류');
+}
+async function refreshShortcuts(forcePull=false){
+ if(shortcutBusy||(!forcePull&&shortcutEditing))return;
+ if(forcePull&&shortcutMeta.dirty&&!confirm('이 기기의 저장하지 않은 수정 사항을 구글 시트 설정으로 바꿀까요?'))return;
+ if(forcePull&&shortcutConflict&&!shortcutMeta.dirty&&!confirm('현재 기기의 설정 대신 구글 시트에 저장된 설정을 불러올까요?'))return;
+ shortcutBusy=true;shortcutStatus('바로가기 불러오는 중…');
+ try{acceptShortcutRemote(await fetchShortcutRows(),forcePull);}
+ catch(e){shortcutStatus('바로가기 불러오기 실패. 기존 설정은 유지됩니다.');}
+ finally{shortcutBusy=false;const push=document.getElementById('shortcutSyncPush'),pull=document.getElementById('shortcutSyncPull');if(push)push.disabled=false;if(pull)pull.disabled=!shortcutRemote;}
+}
+function scheduleShortcutSync(){
+ clearTimeout(shortcutTimer);
+ if(!shortcutRemoteKnown||!shortcutRemote||shortcutConflict)return;
+ shortcutTimer=setTimeout(()=>syncShortcuts(false),650);
+}
+async function syncShortcuts(manual=false){
+ clearTimeout(shortcutTimer);
+ if(shortcutBusy){if(!manual)scheduleShortcutSync();return;}
+ if(!manual&&(!shortcutMeta.dirty||!shortcutRemoteKnown||!shortcutRemote||shortcutConflict))return;
+ shortcutBusy=true;shortcutStatus('바로가기 저장 확인 중…');
+ let success=false;
+ try{
+  const remote=getShortcutRemote(await fetchShortcutRows());
+  shortcutRemoteKnown=true;shortcutRemote=remote;
+  const json=shortcutJSON();
+  if(remote&&remote.json===json){shortcutMeta={base:json,dirty:false};persistShortcutMeta();shortcutConflict=false;shortcutStatus('Google Sheets 동기화됨');success=true;return;}
+  if(!remote){
+   if(!manual){shortcutConflict=true;shortcutStatus('공유 설정이 없습니다. 동기화 시작을 눌러 주세요.');return;}
+   if(!confirm('이 기기의 업무 바로가기를 처음으로 구글 시트에 저장할까요? 기존 설정이 있는 PC에서만 실행해 주세요.')){shortcutStatus('초기 동기화 대기 중');return;}
+  }else if(remote.json!==shortcutMeta.base){
+   shortcutConflict=true;
+   if(!manual||!confirm('구글 시트에 다른 설정이 있습니다. 이 기기의 바로가기 설정으로 바꾸시겠어요?')){
+    shortcutStatus('기기별 설정이 다릅니다. 불러오기 또는 이 기기 설정 올리기를 선택해 주세요.');return;
+   }
+  }
+  shortcutBackup();
+  shortcutMeta.dirty=true;persistShortcutMeta();
+  const content=JSON.stringify({version:1,groups:JSON.parse(json)});
+  if(content.length>49000)throw Error('바로가기 데이터가 너무 큽니다.');
+  if(remote)await apiPost({action:'update',id:remote.id,content});
+  else await apiPost({action:'add',type:'note',date:SHORTCUT_SYNC_DATE,position:SHORTCUT_SYNC_POSITION,content,done:false});
+  const verified=getShortcutRemote(await fetchShortcutRows());
+  if(!verified||verified.json!==json)throw Error('구글 시트 저장 확인 실패');
+  shortcutRemote=verified;shortcutMeta={base:json,dirty:shortcutJSON()!==json};persistShortcutMeta();
+  shortcutConflict=false;success=true;
+  shortcutStatus(shortcutMeta.dirty?'추가 변경사항 저장 대기 중…':'Google Sheets 동기화됨');
+ }catch(e){shortcutStatus('바로가기 저장 실패. 기기 설정은 유지됩니다. 지금 동기화로 다시 시도해 주세요.');console.error(e);}
+ finally{
+  shortcutBusy=false;
+  const push=document.getElementById('shortcutSyncPush'),pull=document.getElementById('shortcutSyncPull');if(push)push.disabled=false;if(pull)pull.disabled=!shortcutRemote;
+  if(success&&shortcutMeta.dirty)scheduleShortcutSync();
+ }
+}
+document.getElementById('shortcutSyncPush').onclick=()=>syncShortcuts(true);
+document.getElementById('shortcutSyncPull').onclick=()=>refreshShortcuts(true);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&currentView==='shortcuts')refreshShortcuts();});
 function saveShortcuts(){
- try{localStorage.setItem(SHORTCUT_KEY,JSON.stringify(shortcutGroups));return true;}
+ try{localStorage.setItem(SHORTCUT_KEY,shortcutJSON());shortcutMeta.dirty=true;persistShortcutMeta();if(shortcutRemoteKnown&&shortcutRemote&&!shortcutConflict){shortcutStatus('바로가기 저장 대기 중…');scheduleShortcutSync();}return true;}
  catch(e){alert('저장에 실패했습니다. 브라우저 저장 공간을 확인해 주세요.');return false;}
 }
 function shortcutUrl(raw){
@@ -3757,7 +3883,7 @@ function editShortcut(gi,ii){
  shortcutGroups[dest].items.push(updated);
  saveShortcuts();renderShortcuts();
 }
-document.getElementById('shortcutEditToggle').onclick=()=>{shortcutEditing=!shortcutEditing;renderShortcuts();};
+document.getElementById('shortcutEditToggle').onclick=()=>{shortcutEditing=!shortcutEditing;renderShortcuts();if(!shortcutEditing&&shortcutMeta.dirty&&shortcutRemote&&!shortcutConflict)syncShortcuts(false);};
 document.getElementById('shortcutAddGroup').onclick=()=>{const name=prompt('새 분류 이름');if(name&&name.trim()){shortcutGroups.push({name:name.trim(),color:shortcutPalette[shortcutGroups.length%shortcutPalette.length],items:[]});saveShortcuts();renderShortcuts();}};
 document.getElementById('shortcutAdd').onclick=()=>{if(!shortcutGroups.length){alert('먼저 분류를 추가해 주세요.');return;}editShortcut(0,null);};
 
@@ -3773,7 +3899,7 @@ function showView(view){
   if(view==='monthly') renderCal();
   if(view==='weekly') renderWeek();
   if(view==='stickies') renderStickies();
-  if(view==='shortcuts') renderShortcuts();
+  if(view==='shortcuts'){renderShortcuts();refreshShortcuts();}
   if(view==='notepad'){
     renderScratchList();
     if(activeScratchId) openScratch(activeScratchId);
