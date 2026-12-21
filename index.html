@@ -2590,7 +2590,7 @@ a.shortcut-link:hover{background:var(--shortcut-button-bg,#d6e8f2)!important;fil
 <style id="phone-responsive-v1278">
 /* Phone only: independent scroll areas, readable day cards, no desktop changes. */
 .monthly-full .phone-calendar-scroll{display:contents;}
-@media (max-width:760px), (max-height:500px) and (max-width:1000px) and (pointer:coarse) {
+@media (max-width:760px), (max-height:500px) and (max-width:1000px) and (pointer:coarse), (min-width:600px) and (max-width:1200px) and (min-height:501px) and (any-pointer:coarse) {
   html, body, html:has(.tab-app.home-active), body:has(.tab-app.home-active), html:has(#weeklyView.active), body:has(#weeklyView.active) {
     height:auto!important; min-height:100%!important; overflow-y:auto!important; -webkit-text-size-adjust:100%;
   }
@@ -2683,6 +2683,80 @@ a.shortcut-link:hover{background:var(--shortcut-button-bg,#d6e8f2)!important;fil
   .modal .actions{flex-wrap:wrap!important;}
 }
 
+</style>
+<style id="ipad-mini-iphone-v1279">
+/* iPad mini portrait/landscape: use the full touch screen; maintain desktop layout on mouse-only wide screens. */
+@media (min-width:600px) and (max-width:1200px) and (min-height:501px) and (any-pointer:coarse) {
+ .tab-app .tab-top,.tab-app.home-active .tab-top{padding:10px 14px!important;border-right:0!important;border-bottom:1px solid var(--line)!important;gap:6px!important;}
+ .tab-app .tab-top .brand{font-size:17px!important;}
+ .tab-app .tab-top .main-tabs,.tab-app.home-active .tab-top .main-tabs{justify-content:space-between!important;gap:6px!important;overflow-x:auto!important;}
+ .tab-app .tab-top .main-tabs>.tab-btn,.tab-app .tab-top .main-tabs>#settingsBtn{flex:1 0 auto!important;font-size:13px!important;min-height:42px!important;padding:7px 10px!important;}
+ .tab-app .tab-top .top-right{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;margin:0!important;padding:0 2px!important;width:100%!important;font-size:11px!important;}
+ .tab-app .tab-top .top-right>*{white-space:nowrap!important;overflow-wrap:normal!important;}
+ .tab-app .view-stage,.tab-app.home-active .view-stage,.tab-app:not(.home-active) .view-stage{padding:12px 12px calc(20px + env(safe-area-inset-bottom,0px))!important;}
+ .monthly-full .section-head::after,.weekly-full .week-head::after{content:none!important;display:none!important;}
+ .monthly-full .phone-calendar-scroll{overflow:visible!important;padding:0 8px 8px!important;}
+ .monthly-full .phone-calendar-scroll .weekdays,.monthly-full .phone-calendar-scroll #cal{
+   width:100%!important;min-width:0!important;max-width:none!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;
+ }
+ .tab-app:not(.home-active) .monthly-full .phone-calendar-scroll #cal{
+   grid-template-rows:repeat(6,minmax(104px,auto))!important;min-height:624px!important;height:auto!important;
+ }
+ #monthlyView #cal .day{height:112px!important;min-height:112px!important;padding:5px!important;}
+ #monthlyView #cal .monthly-event-scroll{overscroll-behavior-y:auto!important;touch-action:pan-y;-webkit-overflow-scrolling:touch;}
+ #monthlyView #cal .monthly-event-scroll .ev{word-break:keep-all!important;overflow-wrap:anywhere!important;}
+ /* Each day gets an equal-height, usable task area; weekends no longer share a compressed cell. */
+ .tab-app:not(.home-active) .weekly-full #week.weekbody{
+   grid-template-columns:repeat(2,minmax(0,1fr))!important;grid-template-rows:none!important;grid-auto-rows:auto!important;grid-auto-flow:row!important;
+   overflow:visible!important;scroll-snap-type:none!important;gap:8px!important;padding:6px!important;
+ }
+ #week.weekbody > .wday:nth-child(n){
+   grid-column:auto!important;grid-row:auto!important;min-height:300px!important;height:300px!important;max-height:none!important;scroll-snap-align:none!important;padding:10px!important;
+ }
+ #week.weekbody > .wday .week-events{max-height:90px!important;}
+ #week.weekbody > .wday .tasks{min-height:95px!important;max-height:none!important;}
+ #week.weekbody > .notes.week-unified-notes{
+   position:static!important;grid-row:auto!important;grid-column:1/-1!important;width:100%!important;max-width:none!important;height:155px!important;min-height:155px!important;max-height:155px!important;
+ }
+ .tab-app.home-active .home-page > .home-card:first-child{height:360px!important;min-height:360px!important;}
+ .tab-app.home-active .home-week-plan{grid-template-columns:repeat(5,minmax(168px,1fr))!important;}
+ .tab-app.home-active .home-mini-month-card{height:510px!important;min-height:510px!important;}
+ .tab-app.home-active .home-mini-month{grid-template-columns:repeat(7,minmax(0,1fr))!important;overflow:hidden!important;}
+ .tab-app.home-active .home-side-previews{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+ .tab-app.home-active .home-side-preview{min-height:140px!important;}
+ .tab-app .notepad-page .notepad-layout{grid-template-columns:minmax(175px,27%) minmax(0,1fr)!important;align-items:start!important;}
+ .tab-app .scratch-sidebar .scratch-folders{max-height:230px!important;}
+ .tab-app .scratch-sidebar .scratch-list{min-height:160px!important;max-height:380px!important;}
+ .tab-app .scratch-ink-scroll{min-height:420px!important;}
+ .tab-app .sticky-page .sticky-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:12px!important;}
+ #shortcutGroups{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+ #shortcutGroups .shortcut-group-half{grid-column:span 1!important;}
+ #shortcutGroups .shortcut-group-full .shortcut-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;}
+ #shortcutGroups .shortcut-group-half .shortcut-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;}
+}
+@media (min-width:1000px) and (max-width:1200px) and (min-height:501px) and (any-pointer:coarse) {
+ .tab-app:not(.home-active) .weekly-full #week.weekbody{grid-template-columns:repeat(4,minmax(0,1fr))!important;}
+ .tab-app.home-active .home-week-plan{grid-template-columns:repeat(5,minmax(0,1fr))!important;overflow:hidden!important;}
+ .tab-app.home-active .home-bottom-layout{grid-template-columns:minmax(0,1fr) minmax(220px,26%)!important;align-items:stretch!important;}
+ .tab-app.home-active .home-side-previews{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:1fr 1fr!important;height:100%!important;}
+ .tab-app .sticky-page .sticky-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;}
+ #shortcutGroups .shortcut-group-full .shortcut-grid{grid-template-columns:repeat(6,minmax(0,1fr))!important;}
+ #shortcutGroups .shortcut-group-half .shortcut-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important;}
+}
+@media (max-width:599px), (max-height:500px) and (max-width:1000px) and (pointer:coarse) {
+ /* iPhone: allow deliberate horizontal swipe for day cards; avoid input focus zoom. */
+ .tab-app .view-stage,.tab-app.home-active .view-stage,.tab-app:not(.home-active) .view-stage{padding-left:8px!important;padding-right:8px!important;}
+ .tab-app.home-active .home-week-plan{grid-template-columns:repeat(5,minmax(240px,82vw))!important;}
+ .tab-app.home-active .home-card-header{align-items:center!important;}
+ .tab-app.home-active .home-card-header h2,.tab-app.home-active .home-small-link{white-space:normal!important;}
+ .tab-app.home-active .home-plan-day .home-todo-add input,.tab-app #week .add input[data-add],.tab-app #scratchTitle,.tab-app #scratchBody,.modal .box input:not([type=color]):not([type=checkbox]):not([type=radio]),.modal .box textarea,.modal .box select{font-size:16px!important;}
+ #week.weekbody > .wday:nth-child(n) .add input[data-add]{font-size:16px!important;}
+ .tab-app.home-active .home-mini-month-card{height:400px!important;}
+ .tab-app.home-active .home-mini-date>span{font-size:13px!important;}
+ .tab-app.home-active .home-mini-month-card .home-mini-event{font-size:11px!important;}
+ .monthly-full .phone-calendar-scroll{padding-bottom:8px!important;}
+ .modal.on .box{overscroll-behavior:contain;}
+}
 </style></head>
 <body>
 <div class="app tab-app home-active">
